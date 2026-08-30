@@ -1,0 +1,86 @@
+var citations = [
+  {
+    name: "Verbal Warning",
+    fine: 0,
+    demerit: false,
+    reason: "Speeding",
+  },
+  {
+    name: "VC01 - Speeding 1st Degree",
+    fine: 1000,
+    demerit: false,
+    reason: "Speeding",
+  },
+  {
+    name: "VC02 - Speeding 2nd Degree",
+    fine: 2000,
+    demerit: 3,
+    reason: "Speeding",
+  },
+  {
+    name: "VC03 - Speeding 3rd Degree",
+    fine: 3500,
+    demerit: 3,
+    reason: "Speeding",
+  },
+  {
+    name: "VC04 - Illegal Parking",
+    fine: 500,
+    demerit: false,
+    reason: "Illegal Parking",
+  },
+  {
+    name: "VC05 - Improper Traffic Maneuvers",
+    fine: 500,
+    demerit: 3,
+    reason: "Improper Traffic Maneuvers",
+  },
+  {
+    name: "VC06 - Following or Impeding Emergency Response",
+    fine: 1000,
+    demerit: 3,
+    reason: "Following or Impeding Emergency Response",
+  },
+  {
+    name: "VC07 - Operating a Vehicle Without A License On Your Person",
+    fine: 500,
+    demerit: 3,
+    reason: "Operating a Vehicle Without A License On Your Person",
+  },
+  {
+    name: "VC08 - Negligent Operation of a Road or Marine Vehicle",
+    fine: 1500,
+    demerit: 3,
+    reason: "Negligent Operation of a Road or Marine Vehicle",
+  },
+  {
+    name: "VC09 - Blocking Intersection",
+    fine: 500,
+    demerit: 3,
+    reason: "Blocking Intersection",
+  },
+  {
+    name: "VC10 - Unroadworthy Vehicle",
+    fine: 500,
+    demerit: 3,
+    reason: "Unroadworthy Vehicle",
+  },
+  {
+    name: "VC11 - Failure to Pay a Toll",
+    fine: 3000,
+    demerit: 3,
+    reason: "Failure to Pay a Toll",
+  },
+  {
+    name: "VC12 - Operating an Unregistered Vehicle",
+    fine: 1000,
+    demerit: 3,
+    reason: "Operating an Unregistered Vehicle",
+  },
+  {
+    name: "VC13 - Disruptive Impeding or Blocking Travel",
+    fine: 2000,
+    demerit: false,
+    reason: "Disruptive Impeding or Blocking Travel",
+  },
+];

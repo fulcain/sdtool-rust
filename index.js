@@ -1,0 +1,838 @@
+var settings = {};
+var keybinds = {};
+var sib = {};
+
+var menuStack = []; // Stack to keep track of menu navigation
+var indexStack = [];
+var currentMenu = menu; // Start with the top-level menu
+let currentIndex = 0; // Initialize navigation index
+var inProgress = false;
+
+window.electronAPI.on("settings", (data) => {
+  console.log('settings', data);
+  settings = data;
+  generateMenu();
+  currentMenu = menu;
+  populateMenu(currentMenu);
+
+  if (settings['on_duty_defaults'] == undefined || !settings['on_duty_defaults']) {
+    settings['on_duty_1'] = "/melow takes off their civilian clothes, puts them in their locker and puts on their duty uniform";
+    settings['on_duty_2'] = "/melow grabs a bodycam from the charging dock, afixes it to their chest and turns it on";
+    settings['on_duty_3'] = "/dolow Is on and recording";
+    settings['on_duty_defaults'] = true;
+  }
+});
+
+window.electronAPI.on("keybinds", (data) => {
+  console.log('keybinds', data);
+  keybinds = data;
+  generateMenu();
+  currentMenu = menu;
+  populateMenu(currentMenu);
+});
+
+window.electronAPI.on("sib", (data) => {
+  console.log('sib', data);
+  sib = data;
+  generateMenu();
+  currentMenu = menu;
+  populateMenu(currentMenu);
+});
+
+window.electronAPI.on("message", (data) => {
+  $("#footer")
+    .removeClass("bg-success, bg-danger, bg-warning")
+    .addClass(`bg-${data.type}`)
+    .html(data.message)
+    .fadeIn('fast')
+    .delay(1000)
+    .queue(function (next) {
+      $(this).fadeOut('fast');
+      next();
+    });
+});
+
+async function executeActions(item, actions) {
+  markInProgress();
+  for (const action of actions) {
+    if (action.settingsImport) {
+      const result = await window.electronAPI.importExportSettings(action.settingsImport);
+      if (result?.success) {
+        Swal.fire({
+          title: action.settingsImport === 'import' ? 'Settings imported' : 'Settings exported',
+          text: action.settingsImport === 'import' ? 'Restart SD Tool to apply the imported settings.' : 'Your settings were exported successfully.',
+          icon: 'success'
+        });
+      }
+    }
+
+    if (action.sendkey) {
+      console.log("sendkey", action.sendkey);
+      await window.electronAPI.sendEvent("send-key", action.sendkey);
+    }
+
+    if (action.sendstring) {
+      console.log("sendstring", action.sendstring);
+      await window.electronAPI.sendEvent("send-string", action.sendstring);
+    }
+
+    if (action.send) {
+      const isTrace = String(action.send).trim().startsWith("/trace ");
+      if (isTrace) {
+        const cooldownSeconds = Number(settings.trace_cooldown_seconds) || 20;
+        const lastTime = settings.last_trace_time || 0;
+        const elapsed = (Date.now() - lastTime) / 1000;
+        if (elapsed < cooldownSeconds) {
+          const endTime = lastTime + cooldownSeconds * 1000;
+          const updateFooter = () => {
+            const remaining = Math.ceil((endTime - Date.now()) / 1000);
+            if (remaining <= 0) {
+              inProgress = false;
+              $("#footer")
+                .removeClass("bg-warning")
+                .addClass("bg-success")
+                .html("Ready")
+                .delay(750)
+                .queue(function (next) {
+                  $(this).fadeOut();
+                  next();
+                });
+              return true;
+            }
+            $("#footer")
+              .removeClass("bg-success, bg-danger")
+              .addClass("bg-warning")
+              .html("Trace cooldown: " + remaining + "s")
+              .show();
+            return false;
+          };
+          $("#footer").stop(true, true);
+          updateFooter();
+          const intervalId = setInterval(() => {
+            if (updateFooter()) {
+              clearInterval(intervalId);
+            }
+          }, 1000);
+          return;
+        }
+      }
+      console.log("send", action.send);
+      await window.electronAPI.sendEvent("send", action.send);
+      if (isTrace) {
+        settings.last_trace_time = Date.now();
+        window.electronAPI.sendEvent("settings", settings, null);
+      }
+    }
+
+    if (action.delay) {
+      console.log("delay", action.delay);
+      await new Promise((resolve) => setTimeout(resolve, action.delay));
+    }
+
+    if (action.required) {
+      console.log("required", action.required);
+      let breakActions = false;
+      action.required.forEach((item, index) => {
+        if (!settings[item]) {
+          breakActions = true;
+          Swal.fire({
+            title: "Setting Required",
+            text: item,
+            type: "error",
+          });
+        }
+      });
+      if (breakActions) {
+        markFailed();
+        return;
+      }
+    }
+
+    if (action.setting) {
+      console.log("setting", action.setting);
+      await window.electronAPI.sendEvent("focus", null);
+      let result = await Swal.fire({
+        text: item.name,
+        input: "text", // Set the type of input
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Save",
+        showLoaderOnConfirm: true,
+        preConfirm: (inputValue) => {
+          return inputValue; // Return the entered name
+        },
+        allowOutsideClick: () => !Swal.isLoading(),
+      });
+
+      if (result.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        console.log("setting input:", result.value);
+        // Sanitize user input before saving
+        settings[action.setting] = sanitizeString(result.value || '', 10000);
+        refreshMenu();
+        window.electronAPI.sendEvent("settings", settings, null);
+        console.log("settings", settings);
+      }
+    }
+
+    if (action.keybind) {
+      console.log("keybind", action.keybind);
+      await window.electronAPI.sendEvent("focus", null);
+      
+      // Parse existing keybind value
+      const currentValue = keybinds[action.keybind] || "";
+      let currentModifier = "";
+      let currentKey = "";
+      
+      if (currentValue) {
+        const parts = currentValue.split("+");
+        if (parts.length >= 2) {
+          // Extract the last part as the key (handles cases like "Ctrl+Shift+Up")
+          currentKey = parts[parts.length - 1];
+          // Extract the first modifier (we only support one modifier in the UI)
+          const firstPart = parts[0];
+          if (firstPart === "Ctrl" || firstPart === "Alt" || firstPart === "Shift") {
+            currentModifier = firstPart;
+          }
+        } else {
+          currentKey = currentValue;
+        }
+      }
+      
+      // Generate key options
+      const keyOptions = [];
+      
+      // Numbers
+      for (let i = 0; i <= 9; i++) {
+        keyOptions.push(i.toString());
+      }
+      
+      // Letters
+      for (let i = 97; i <= 122; i++) {
+        keyOptions.push(String.fromCharCode(i));
+      }
+      
+      // Arrow keys
+      keyOptions.push("Up", "Down", "Left", "Right");
+      
+      // Function keys
+      for (let i = 1; i <= 12; i++) {
+        keyOptions.push(`F${i}`);
+      }
+      
+      // Numpad numbers
+      for (let i = 0; i <= 9; i++) {
+        keyOptions.push(`Num${i}`);
+      }
+      
+      // Numpad operators
+      keyOptions.push("NumDiv", "NumMult", "NumSub", "NumAdd", "NumEnter");
+      
+      // Build modifier dropdown HTML (escape HTML to prevent XSS)
+      let modifierOptions = '<option value="">(blank)</option>';
+      const modifiers = ["Ctrl", "Alt", "Shift"];
+      modifiers.forEach(mod => {
+        const selected = currentModifier === mod ? "selected" : "";
+        const escapedMod = escapeHtml(mod);
+        modifierOptions += `<option value="${escapedMod}" ${selected}>${escapedMod}</option>`;
+      });
+      
+      // Build key dropdown HTML (escape HTML to prevent XSS)
+      let keyOptionsHtml = '<option value="">Select a key</option>';
+      keyOptions.forEach(key => {
+        const selected = currentKey === key ? "selected" : "";
+        const escapedKey = escapeHtml(key);
+        keyOptionsHtml += `<option value="${escapedKey}" ${selected}>${escapedKey}</option>`;
+      });
+      
+      // Create HTML for the two dropdowns
+      const htmlContent = `
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 20px;">
+          <select id="modifierSelect" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            ${modifierOptions}
+          </select>
+          <select id="keySelect" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            ${keyOptionsHtml}
+          </select>
+        </div>
+      `;
+      
+      let result = await Swal.fire({
+        title: item.name,
+        html: htmlContent,
+        showCancelButton: true,
+        confirmButtonText: "Save",
+        showLoaderOnConfirm: true,
+        didOpen: () => {
+          // Focus on the first dropdown when dialog opens
+          document.getElementById('modifierSelect').focus();
+        },
+        preConfirm: () => {
+          const modifier = document.getElementById('modifierSelect').value;
+          const key = document.getElementById('keySelect').value;
+          
+          if (!key) {
+            Swal.showValidationMessage('Please select a key');
+            return false;
+          }
+          
+          // Format: Modifier+Key or just Key if no modifier
+          let newKeybindValue;
+          if (modifier) {
+            newKeybindValue = `${modifier}+${key}`;
+          } else {
+            newKeybindValue = key;
+          }
+          
+          // Get keybind display names including custom keybinds
+          const keybindDisplayNames = {
+            'up': 'Navigate Up',
+            'down': 'Navigate Down',
+            'back': 'Go Back / Close Menu',
+            'enter': 'Enter / Select',
+            'copy_lp': 'Copy LP from Chat',
+            'cruise_80': '/cruise 80',
+            'cruise_120': '/cruise 120',
+            'cruise_145': '/cruise 145',
+            'gate': '/gate',
+            'setcall': '/setcall -1',
+            'delcruiser': '/delcruiser',
+            'paytoll': '/paytoll',
+            'take_stinger': '/takestinger',
+            'remove_blockade': '/removeblockade',
+            'remove_all_blockades': '/removeallblockades'
+          };
+          
+          // Add custom keybinds to display names
+          if (settings.custom_keybinds) {
+            settings.custom_keybinds.forEach(custom => {
+              keybindDisplayNames[custom.id] = custom.name;
+            });
+          }
+          
+          // Sanitize and validate keybind value
+          const sanitizedKeybind = sanitizeString(newKeybindValue, 50);
+          if (!validateKeybind(sanitizedKeybind)) {
+            Swal.showValidationMessage('Invalid keybind format');
+            return false;
+          }
+          
+          // Check all keybinds except the one being edited
+          for (const [keybindId, keybindValue] of Object.entries(keybinds)) {
+            if (keybindId !== action.keybind && keybindValue === sanitizedKeybind) {
+              const conflictingName = keybindDisplayNames[keybindId] || keybindId;
+              Swal.showValidationMessage(`This keybind is already in use by: ${escapeHtml(conflictingName)}`);
+              return false;
+            }
+          }
+          
+          // For required keybinds, ensure a value is set
+          if (action.required && !sanitizedKeybind) {
+            Swal.showValidationMessage('This keybind is required and must be set');
+            return false;
+          }
+          
+          return sanitizedKeybind;
+        },
+        allowOutsideClick: () => !Swal.isLoading(),
+      });
+
+      if (result.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        console.log("keybind input:", result.value);
+        keybinds[action.keybind] = result.value || null;
+        refreshMenu();
+        window.electronAPI.sendEvent("keybinds", keybinds, null);
+        console.log("keybinds", keybinds);
+        Swal.fire({
+          title: 'Keybind saved successfully',
+          text: 'Restart the application to apply the changes',
+        });
+      } else {
+        await window.electronAPI.sendEvent("blur", null);
+      }
+    }
+
+    if (action.addKeybind) {
+      console.log("addKeybind");
+      await window.electronAPI.sendEvent("focus", null);
+      
+      // Prompt for keybind name
+      const nameResult = await Swal.fire({
+        title: "Add Custom Keybind",
+        text: "Enter a name for this keybind",
+        input: "text",
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Next",
+        inputValidator: (value) => {
+          if (!value) {
+            return "Please enter a name";
+          }
+        },
+      });
+
+      if (!nameResult.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        return;
+      }
+
+      // Prompt for command
+      const commandResult = await Swal.fire({
+        title: "Add Custom Keybind",
+        text: "Enter the command to execute (e.g., /cruise 80)",
+        input: "text",
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Next",
+        inputValidator: (value) => {
+          if (!value) {
+            return "Please enter a command";
+          }
+        },
+      });
+
+      if (!commandResult.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        return;
+      }
+
+      // Generate unique ID for custom keybind
+      const customId = `custom_${Date.now()}`;
+      
+      // Initialize custom_keybinds array if it doesn't exist
+      if (!settings.custom_keybinds) {
+        settings.custom_keybinds = [];
+      }
+      
+      // Sanitize user input before saving
+      const sanitizedName = sanitizeString(nameResult.value || '', 100);
+      const sanitizedCommand = sanitizeString(commandResult.value || '', 1000);
+      
+      // Add custom keybind metadata
+      settings.custom_keybinds.push({
+        id: customId,
+        name: sanitizedName,
+        command: sanitizedCommand,
+      });
+      
+      // Initialize empty keybind value
+      keybinds[customId] = null;
+      
+      // Save settings and keybinds
+      refreshMenu();
+      window.electronAPI.sendEvent("settings", settings, null);
+      window.electronAPI.sendEvent("keybinds", keybinds, null);
+      
+      await window.electronAPI.sendEvent("blur", null);
+      Swal.fire({
+        title: 'Custom keybind added',
+        text: 'You can now assign a keybind to it',
+      });
+    }
+
+    if (action.deleteKeybind) {
+      const keybindId = action.deleteKeybind;
+      console.log("deleteKeybind", keybindId);
+      await window.electronAPI.sendEvent("focus", null);
+      
+      const confirmResult = await Swal.fire({
+        title: 'Delete Keybind?',
+        text: `Are you sure you want to delete "${item.name}"?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Delete',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#d33',
+      });
+
+      if (confirmResult.isConfirmed) {
+        // Remove keybind value
+        delete keybinds[keybindId];
+        
+        // If it's a custom keybind, remove from custom_keybinds array
+        if (action.isCustom && settings.custom_keybinds) {
+          settings.custom_keybinds = settings.custom_keybinds.filter(
+            custom => custom.id !== keybindId
+          );
+          window.electronAPI.sendEvent("settings", settings, null);
+        }
+        
+        // If it's a built-in keybind, add to deleted_keybinds array
+        if (action.isBuiltIn) {
+          if (!settings.deleted_keybinds) {
+            settings.deleted_keybinds = [];
+          }
+          if (!settings.deleted_keybinds.includes(keybindId)) {
+            settings.deleted_keybinds.push(keybindId);
+          }
+          window.electronAPI.sendEvent("settings", settings, null);
+        }
+        
+        refreshMenu();
+        window.electronAPI.sendEvent("keybinds", keybinds, null);
+        
+        // Navigate back one level in the menu
+        if (menuStack.length > 0) {
+          currentMenu = menuStack.pop();
+          currentIndex = indexStack.pop();
+          populateMenu(currentMenu);
+          highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+        }
+        
+        await window.electronAPI.sendEvent("blur", null);
+        Swal.fire({
+          title: 'Keybind deleted',
+          text: 'Restart the application to apply the changes',
+        });
+      } else {
+        await window.electronAPI.sendEvent("blur", null);
+      }
+    }
+
+    if (action.editKeybind) {
+      const keybindId = action.editKeybind;
+      console.log("editKeybind", keybindId);
+      await window.electronAPI.sendEvent("focus", null);
+      
+      const customKeybind = settings.custom_keybinds?.find(c => c.id === keybindId);
+      if (!customKeybind) {
+        await window.electronAPI.sendEvent("blur", null);
+        return;
+      }
+      
+      // Prompt for new name
+      const nameResult = await Swal.fire({
+        title: "Edit Keybind Name",
+        text: "Enter a new name for this keybind",
+        input: "text",
+        inputValue: customKeybind.name,
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Next",
+        inputValidator: (value) => {
+          if (!value) {
+            return "Please enter a name";
+          }
+        },
+      });
+
+      if (!nameResult.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        return;
+      }
+
+      // Prompt for new command
+      const commandResult = await Swal.fire({
+        title: "Edit Keybind Command",
+        text: "Enter the command to execute",
+        input: "text",
+        inputValue: customKeybind.command,
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Save",
+        inputValidator: (value) => {
+          if (!value) {
+            return "Please enter a command";
+          }
+        },
+      });
+
+      if (commandResult.isConfirmed) {
+        // Sanitize user input before updating
+        customKeybind.name = sanitizeString(nameResult.value || '', 100);
+        customKeybind.command = sanitizeString(commandResult.value || '', 1000);
+        
+        refreshMenu();
+        window.electronAPI.sendEvent("settings", settings, null);
+        
+        await window.electronAPI.sendEvent("blur", null);
+        Swal.fire({
+          title: 'Keybind updated successfully',
+          text: 'Restart the application to apply the changes',
+        });
+      } else {
+        await window.electronAPI.sendEvent("blur", null);
+      }
+    }
+
+    if (action.mdc) {
+      await window.electronAPI.sendEvent("focus", null);
+      let result = await Swal.fire({
+        text: item.name,
+        input: "text", // Set the type of input
+        inputAttributes: {
+          autocapitalize: "off",
+        },
+        showCancelButton: true,
+        confirmButtonText: "Import",
+        showLoaderOnConfirm: true,
+        preConfirm: (inputValue) => {
+          return inputValue; // Return the entered name
+        },
+        allowOutsideClick: () => !Swal.isLoading(),
+      });
+
+      if (result.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+
+        // Sanitize MDC input before parsing
+        const sanitizedMdcInput = sanitizeString(result.value || '', 10000);
+        let mdcInfo = getMdcInfo(sanitizedMdcInput);
+
+        // Sanitize parsed MDC data before saving
+        settings[action.mdc[0]] = sanitizeString(mdcInfo.ro || '', 200);
+        settings[action.mdc[1]] = sanitizeString(mdcInfo.vehicle || '', 200);
+        settings[action.mdc[2]] = sanitizeString(mdcInfo.plate || '', 50);
+        settings[action.mdc[3]] = sanitizeString(mdcInfo.vin || '', 50);
+        settings[action.mdc[4]] = sanitizeString(mdcInfo.phone || '', 50);
+
+        console.log(mdcInfo,
+          settings[action.mdc[0]],
+          settings[action.mdc[1]],
+          settings[action.mdc[2]]
+        );
+
+        refreshMenu();
+        window.electronAPI.sendEvent("settings", settings, null);
+        console.log("settings", settings);
+      }
+    }
+
+    if (action.setting_list) {
+      console.log("setting_list", action.setting_list);
+      let result = await Swal.fire({
+        title: "Select a Citation",
+        input: "select",
+        inputOptions: action.setting_list.list.reduce(
+          (obj, item) => ((obj[item.name] = item.name), obj),
+          {}
+        ),
+        inputPlaceholder: "Select a Citation",
+        showCancelButton: true,
+      });
+
+      if (result.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        console.log("setting_list input:", result.value);
+        // Sanitize selected value before saving
+        settings[action.setting_list.setting] = sanitizeString(result.value || '', 500);
+        refreshMenu();
+        window.electronAPI.sendEvent("settings", settings, null);
+        console.log("settings", settings);
+      }
+    }
+
+    if (action.set) {
+      console.log("set", action.set);
+      settings[action.set.setting] = action.set.value;
+      refreshMenu();
+      window.electronAPI.sendEvent("settings", settings, null);
+      console.log("settings", settings);
+    }
+
+    if (action.navigate) {
+      if (action.navigate == "back") {
+        if (menuStack.length > 0) {
+          currentMenu = menuStack.pop();
+          currentIndex = indexStack.pop();
+
+          populateMenu(currentMenu);
+          refreshMenu();
+        }
+      }
+    }
+
+    if (action.generate) {
+      console.log("generate", action.generate);
+      if (action.generate == 'traffic_stop') {
+        let report = getTrafficStopReport(settings);
+        console.log("report", "traffic_stop", report);
+        await window.electronAPI.sendEvent("copy-open", {
+          copy: report,
+          open: `https://gov.eclipse-rp.net/posting.php?mode=reply&f=1620&t=70409#preview`
+        });
+      }
+
+      if (action.generate == 'impound') {
+        let report = getImpoundReport(settings);
+        console.log("report", "impound", report);
+        await window.electronAPI.sendEvent("copy-open", {
+          copy: report,
+          open: `https://gov.eclipse-rp.net/posting.php?mode=reply&f=1620&t=70282#preview`
+        });
+      }
+    }
+  }
+  markCompleted();
+}
+
+function refreshMenu() {
+  generateMenu();
+  menuStack = [];
+  console.log("indexStack", indexStack);
+  currentMenu = menu;
+  for (let index in indexStack) {
+    menuStack.push(currentMenu);
+    currentMenu = currentMenu[indexStack[index]].menu;
+  }
+  populateMenu(currentMenu); // Refresh the UI to reflect the change
+  highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+}
+
+function markInProgress() {
+  console.log("markInProgress", inProgress);
+  inProgress = true;
+  $("#footer")
+    .removeClass("bg-success, bg-danger, bg-warning")
+    .addClass("bg-warning")
+    .html("In Progress")
+    .fadeIn();
+}
+
+function markCompleted() {
+  console.log("markCompleted", inProgress);
+  inProgress = false;
+  $("#footer")
+    .removeClass("bg-success, bg-danger, bg-warning")
+    .addClass("bg-success")
+    .html("Completed")
+    .fadeIn()
+    .delay(750)
+    .queue(function (next) {
+      $(this).fadeOut();
+      next();
+    });
+}
+
+function markFailed() {
+  console.log("markFailed", inProgress);
+  inProgress = false;
+  $("#footer")
+    .removeClass("bg-success, bg-danger, bg-warning")
+    .addClass("bg-danger")
+    .html("Failed")
+    .fadeIn()
+    .delay(750)
+    .queue(function (next) {
+      $(this).fadeOut();
+      next();
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  populateMenu(currentMenu);
+
+  window.electronAPI.handleKeyPress((event, key) => {
+    const items = document.querySelectorAll("table tbody tr");
+    switch (key) {
+      case "Up":
+        currentIndex -= 1;
+        if (currentIndex < 0) currentIndex = items.length - 1;
+        break;
+      case "Down":
+        currentIndex += 1;
+        if (currentIndex >= items.length) currentIndex = 0;
+        break;
+      case "Enter":
+        const selectedItem = currentMenu[currentIndex];
+        if (selectedItem.menu && selectedItem.menu.length > 0) {
+          menuStack.push(currentMenu);
+          indexStack.push(currentIndex);
+          currentMenu = selectedItem.menu;
+          currentIndex = 0; // Reset index for submenu
+          populateMenu(currentMenu);
+        } else if (
+          selectedItem.actions &&
+          selectedItem.actions.length > 0 &&
+          !inProgress
+        ) {
+          executeActions(selectedItem, selectedItem.actions);
+        }
+        break;
+      case "Back":
+        if (menuStack.length > 0) {
+          currentMenu = menuStack.pop();
+          currentIndex = indexStack.pop();
+
+          populateMenu(currentMenu);
+        }
+        break;
+    }
+    highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+  });
+});
+
+function populateMenu(menuItems) {
+  const tbody = document.querySelector("table tbody");
+  tbody.innerHTML = ""; // Clear the table for the new menu
+
+  menuItems.forEach((item, index) => {
+    if (Object.keys(item).length <= 0) return;
+
+    const row = tbody.insertRow();
+    row.id = `menu-item-${index}`; // Add an ID to the row for anchor navigation
+
+    let iconCell = row.insertCell();
+    iconCell.innerHTML = item.icon;
+    iconCell.style.width = "30px";
+    iconCell.style.color = "#555";
+
+    let name = item.name;
+    let nameCell = row.insertCell();
+      // Escape HTML to prevent XSS
+      const escapedName = escapeHtml(name);
+      nameCell.innerHTML = `<h6><a href="#menu-item-${index}" class="menu-link">${escapedName}</a></h6>`;
+      if (item.description) {
+        const escapedDescription = escapeHtml(item.description);
+        nameCell.innerHTML += `<small class='text-400'>${escapedDescription}</small>`;
+      }
+
+    let actionsCell = row.insertCell();
+    actionsCell.style.textAlign = "right";
+    actionsCell.style.width = "25px";
+    if (item.menu && item.menu.length > 0) {
+      actionsCell.innerHTML = '<i class="fa-solid fa-chevron-right text-danger"></i>';
+    } else if (item.actions) {
+      actionsCell.innerHTML = '<i class="fa-solid fa-bolt text-warning"></i>';
+    } else {
+      actionsCell.innerHTML = "";
+    }
+
+    if (index === 0) {
+      highlightCurrent(document.querySelectorAll("table tbody tr"), 0);
+    }
+  });
+}
+
+
+function highlightCurrent(items, index) {
+  items.forEach((item, i) => {
+    if (i === index) {
+      item.classList.add("selected");
+      // Navigate to the anchor
+      const anchor = item.querySelector("a.menu-link");
+      if (anchor) {
+        anchor.click(); // This will navigate directly to the anchor tag
+      }
+    } else {
+      item.classList.remove("selected");
+    }
+  });
+}
+
+
+
+
+
+

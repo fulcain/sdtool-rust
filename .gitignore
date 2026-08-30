@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.freebuff/
+settings.json
+keybinds.json
+sib.json
+window-position.json
+package.json.bak
+.freebuff
