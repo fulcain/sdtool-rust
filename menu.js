@@ -300,7 +300,7 @@ function onDutyRp() {
 const mainMenuKeys = {
   Duty: 'duty', Callsigns: 'callsigns', DD: 'dd', Procedure: 'procedure',
   'Scene Management': 'scene_management', 'BLS Kit': 'bls', 'Department Radio': 'department_radio',
-  Utilities: 'utilities', Flight: 'flight', Hotkeys: 'hotkeys', About: 'about', Mechanic: 'mechanic'
+  Utilities: 'utilities', Flight: 'flight', Hotkeys: 'hotkeys', Mechanic: 'mechanic'
 };
 
 function isMenuEnabled(key) {
@@ -334,7 +334,7 @@ function generateMenu() {
           menu: [
             {
               icon: '1',
-              name: settings.callsign_1 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_1 || '',
               actions: [
                 { required: ['badge', 'callsign_1'] },
                 { set: { setting: "active_callsign", value: settings.callsign_1 } },
@@ -345,7 +345,7 @@ function generateMenu() {
             },
             {
               icon: '2',
-              name: settings.callsign_2 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_2 || '',
               actions: [
                 { required: ['badge', 'callsign_2'] },
                 { set: { setting: "active_callsign", value: settings.callsign_2 } },
@@ -356,7 +356,7 @@ function generateMenu() {
             },
             {
               icon: '3',
-              name: settings.callsign_3 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_3 || '',
               actions: [
                 { required: ['badge', 'callsign_3'] },
                 { set: { setting: "active_callsign", value: settings.callsign_3 } },
@@ -367,7 +367,7 @@ function generateMenu() {
             },
             {
               icon: '4',
-              name: settings.callsign_4 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_4 || '',
               actions: [
                 { required: ['badge', 'callsign_4'] },
                 { set: { setting: "active_callsign", value: settings.callsign_4 } },
@@ -378,7 +378,7 @@ function generateMenu() {
             },
             {
               icon: '5',
-              name: settings.callsign_5 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_5 || '',
               actions: [
                 { required: ['badge', 'callsign_5'] },
                 { set: { setting: "active_callsign", value: settings.callsign_5 } },
@@ -389,7 +389,7 @@ function generateMenu() {
             },
             {
               icon: '6',
-              name: settings.callsign_6 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_6 || '',
               actions: [
                 { required: ['badge', 'callsign_6'] },
                 { set: { setting: "active_callsign", value: settings.callsign_6 } },
@@ -400,7 +400,7 @@ function generateMenu() {
             },
             {
               icon: '7',
-              name: settings.callsign_7 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_7 || '',
               actions: [
                 { required: ['badge', 'callsign_7'] },
                 { set: { setting: "active_callsign", value: settings.callsign_7 } },
@@ -411,7 +411,7 @@ function generateMenu() {
             },
             {
               icon: '8',
-              name: settings.callsign_8 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_8 || '',
               actions: [
                 { required: ['badge', 'callsign_8'] },
                 { set: { setting: "active_callsign", value: settings.callsign_8 } },
@@ -422,7 +422,7 @@ function generateMenu() {
             },
             {
               icon: '9',
-              name: settings.callsign_9 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_9 || '',
               actions: [
                 { required: ['badge', 'callsign_9'] },
                 { set: { setting: "active_callsign", value: settings.callsign_9 } },
@@ -433,7 +433,7 @@ function generateMenu() {
             },
             {
               icon: '10',
-              name: settings.callsign_10 ?? '<i class="text-muted">not set</i>',
+              name: settings.callsign_10 || '',
               actions: [
                 { required: ['badge', 'callsign_10'] },
                 { set: { setting: "active_callsign", value: settings.callsign_10 } },
@@ -450,7 +450,7 @@ function generateMenu() {
           menu: [
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_1 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_1 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_1"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_1}` },
@@ -466,7 +466,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_2 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_2 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_2"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_2}` },
@@ -477,7 +477,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_3 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_3 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_3"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_3}` },
@@ -493,7 +493,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_4 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_4 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_4"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_4}` },
@@ -509,7 +509,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_5 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_5 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_5"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_5}` },
@@ -525,7 +525,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_6 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_6 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_6"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_6}` },
@@ -541,7 +541,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_7 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_7 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_7"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_7}` },
@@ -557,7 +557,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_8 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_8 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_8"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_8}` },
@@ -573,7 +573,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_9 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_9 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_9"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_9}` },
@@ -589,7 +589,7 @@ function generateMenu() {
             },
             {
               icon: `<i class="fa-solid fa-clock"></i>`,
-              name: `${settings.callsign_10 ?? '<i class="text-muted">not set</i>'}`,
+              name: `${settings.callsign_10 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_10"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_10}` },
@@ -618,7 +618,7 @@ function generateMenu() {
         },
         {
           icon: `<i class="fa-solid fa-add"></i>`,
-          name: `Join unit (${settings.joining_callsign ?? '<i class="text-muted">not set</i>'})`,
+          name: `Join unit (${settings.joining_callsign || ''})`,
           actions: [
             {
               required: ["active_callsign", "joining_callsign"],
@@ -680,7 +680,7 @@ function generateMenu() {
         {
           icon: '<i class="fa-solid fa-user-check"></i>',
           name: "Active Callsign",
-          description: settings.active_callsign ?? '<i class="text-muted">not set</i>',
+          description: settings.active_callsign || 'not set',
           actions: [{ setting: "active_callsign" }],
         },
         {
@@ -923,7 +923,7 @@ function generateMenu() {
             {
               icon: `12`,
               name: 'Plate of the vehicle',
-              description: settings.impound_vehicle_plate ?? '<i class="text-muted">not set</i>',
+              description: settings.impound_vehicle_plate || '',
               actions: [
                 { setting: 'impound_vehicle_plate' }
               ]
@@ -1408,6 +1408,12 @@ function generateMenu() {
             },
           ],
         },
+        {
+          icon: '<i class="fa-solid fa-wrench"></i>',
+          name: "Vehicle Repair",
+          description: "SD to PD, show one unit entering your jurisdiction for vehicle repair",
+          actions: [{ send: "/dep SD to PD, show one unit entering your jurisdiction for vehicle repair" }],
+        },
       ],
     },
     {
@@ -1467,38 +1473,44 @@ function generateMenu() {
       name: "Hotkeys",
       menu: [
         {
+          icon: '<i class="fa-solid fa-camera"></i>',
+          name: 'Screenshot Hotkey',
+          description: keybinds.screenshot || 'Default: F1',
+          actions: [{ keybind: "screenshot" }],
+        },
+        {
           icon: '<i class="fa-solid fa-arrow-up"></i>',
           name: 'Navigate Up',
-          description: keybinds.up ?? '<i class="text-muted">not set (required)</i>',
+          description: keybinds.up || '',
           actions: [{ keybind: "up", required: true }],
         },
         {
           icon: '<i class="fa-solid fa-arrow-up"></i>',
           name: 'Navigate Down',
-          description: keybinds.down ?? '<i class="text-muted">not set (required)</i>',
+          description: keybinds.down || '',
           actions: [{ keybind: "down", required: true }],
         },
         {
           icon: '<i class="fa-solid fa-arrow-left"></i>',
           name: 'Go Back / Close Menu',
-          description: keybinds.back ?? '<i class="text-muted">not set (required)</i>',
+          description: keybinds.back || '',
           actions: [{ keybind: "back", required: true }],
         },
         {
           icon: '<i class="fa-solid fa-arrow-right"></i>',
           name: 'Enter / Select',
-          description: keybinds.enter ?? '<i class="text-muted">not set (required)</i>',
+          description: keybinds.enter || '',
           actions: [{ keybind: "enter", required: true }],
         },
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("copy_lp") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: 'Copy LP from Chat',
-          description: keybinds.copy_lp ?? '<i class="text-muted">not set</i>',
+          description: keybinds.copy_lp || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.copy_lp ?? '<i class="text-muted">not set</i>',
+              description: keybinds.copy_lp || '',
               actions: [{ keybind: "copy_lp", command: "/copy_lp", canDelete: true }],
             },
             {
@@ -1511,12 +1523,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("cruise_80") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/cruise 80',
-          description: keybinds.cruise_80 ?? '<i class="text-muted">not set</i>',
+          description: keybinds.cruise_80 || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.cruise_80 ?? '<i class="text-muted">not set</i>',
+              description: keybinds.cruise_80 || '',
               actions: [{ keybind: "cruise_80", command: "/cruise 80", canDelete: true }],
             },
             {
@@ -1529,12 +1541,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("cruise_120") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/cruise 120',
-          description: keybinds.cruise_120 ?? '<i class="text-muted">not set</i>',
+          description: keybinds.cruise_120 || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.cruise_120 ?? '<i class="text-muted">not set</i>',
+              description: keybinds.cruise_120 || '',
               actions: [{ keybind: "cruise_120", command: "/cruise 120", canDelete: true }],
             },
             {
@@ -1547,12 +1559,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("cruise_145") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/cruise 145',
-          description: keybinds.cruise_145 ?? '<i class="text-muted">not set</i>',
+          description: keybinds.cruise_145 || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.cruise_145 ?? '<i class="text-muted">not set</i>',
+              description: keybinds.cruise_145 || '',
               actions: [{ keybind: "cruise_145", command: "/cruise 145", canDelete: true }],
             },
             {
@@ -1565,12 +1577,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("gate") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/gate',
-          description: keybinds.gate ?? '<i class="text-muted">not set</i>',
+          description: keybinds.gate || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.gate ?? '<i class="text-muted">not set</i>',
+              description: keybinds.gate || '',
               actions: [{ keybind: "gate", command: "/gate", canDelete: true }],
             },
             {
@@ -1583,12 +1595,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("setcall") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/setcall -1',
-          description: keybinds.setcall ?? '<i class="text-muted">not set</i>',
+          description: keybinds.setcall || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.setcall ?? '<i class="text-muted">not set</i>',
+              description: keybinds.setcall || '',
               actions: [{ keybind: "setcall", command: "/setcall -1", canDelete: true }],
             },
             {
@@ -1601,12 +1613,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("delcruiser") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/delcruiser',
-          description: keybinds.delcruiser ?? '<i class="text-muted">not set</i>',
+          description: keybinds.delcruiser || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.delcruiser ?? '<i class="text-muted">not set</i>',
+              description: keybinds.delcruiser || '',
               actions: [{ keybind: "delcruiser", command: "/delcruiser", canDelete: true }],
             },
             {
@@ -1619,12 +1631,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("paytoll") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/paytoll',
-          description: keybinds.paytoll ?? '<i class="text-muted">not set</i>',
+          description: keybinds.paytoll || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.paytoll ?? '<i class="text-muted">not set</i>',
+              description: keybinds.paytoll || '',
               actions: [{ keybind: "paytoll", command: "/paytoll", canDelete: true }],
             },
             {
@@ -1637,12 +1649,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("take_stinger") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/takestinger',
-          description: keybinds.take_stinger ?? '<i class="text-muted">not set</i>',
+          description: keybinds.take_stinger || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.take_stinger ?? '<i class="text-muted">not set</i>',
+              description: keybinds.take_stinger || '',
               actions: [{ keybind: "take_stinger", command: "/takestinger", canDelete: true }],
             },
             {
@@ -1655,12 +1667,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("remove_blockade") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/removeblockade',
-          description: keybinds.remove_blockade ?? '<i class="text-muted">not set</i>',
+          description: keybinds.remove_blockade || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.remove_blockade ?? '<i class="text-muted">not set</i>',
+              description: keybinds.remove_blockade || '',
               actions: [{ keybind: "remove_blockade", command: "/removeblockade", canDelete: true }],
             },
             {
@@ -1673,12 +1685,12 @@ function generateMenu() {
         ...(!settings.deleted_keybinds || !settings.deleted_keybinds.includes("remove_all_blockades") ? [{
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: '/removeallblockades',
-          description: keybinds.remove_all_blockades ?? '<i class="text-muted">not set</i>',
+          description: keybinds.remove_all_blockades || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds.remove_all_blockades ?? '<i class="text-muted">not set</i>',
+              description: keybinds.remove_all_blockades || '',
               actions: [{ keybind: "remove_all_blockades", command: "/removeallblockades", canDelete: true }],
             },
             {
@@ -1692,12 +1704,12 @@ function generateMenu() {
         ...(settings.custom_keybinds || []).map(custom => ({
           icon: '<i class="fa-solid fa-keyboard"></i>',
           name: custom.name,
-          description: keybinds[custom.id] ?? '<i class="text-muted">not set</i>',
+          description: keybinds[custom.id] || '',
           menu: [
             {
               icon: '<i class="fa-solid fa-keyboard"></i>',
               name: 'Assign Keybind',
-              description: keybinds[custom.id] ?? '<i class="text-muted">not set</i>',
+              description: keybinds[custom.id] || '',
               actions: [{ keybind: custom.id, command: custom.command, canDelete: true, isCustom: true }],
             },
             {
@@ -1713,6 +1725,12 @@ function generateMenu() {
           ],
         })),
         {
+          icon: '<i class="fa-solid fa-radio"></i>',
+          name: 'Add Custom Department Radio Call',
+          description: 'Create a custom department radio message',
+          actions: [{ addDepartmentRadio: true }],
+        },
+        {
           icon: '<i class="fa-solid fa-plus"></i>',
           name: 'Add Custom Keybind',
           description: 'Create a new custom keybind',
@@ -1724,36 +1742,17 @@ function generateMenu() {
       icon: '<i class="fa-solid fa-circle-info"></i>',
       name: "About",
       menu: [
-        {
+      {
           icon: '<i class="fa-solid fa-circle-info"></i>',
           name: 'Made by Xylum',
           description: 'xylumlive@gmail.com'
-        }
+      }
       ],
     },
     {
       icon: '<i class="fa-solid fa-cog"></i>',
       name: "Settings",
       menu: [
-        {
-          icon: '<i class="fa-solid fa-sliders"></i>',
-          name: 'Main Menu Items',
-          description: 'Enable or disable main menu sections',
-          menu: [
-            menuVisibilityEntry('duty', 'Duty'),
-            menuVisibilityEntry('callsigns', 'Callsigns'),
-            menuVisibilityEntry('dd', 'DD'),
-            menuVisibilityEntry('procedure', 'Procedure'),
-            menuVisibilityEntry('scene_management', 'Scene Management'),
-            menuVisibilityEntry('bls', 'BLS Kit'),
-            menuVisibilityEntry('department_radio', 'Department Radio'),
-            menuVisibilityEntry('utilities', 'Utilities'),
-            menuVisibilityEntry('flight', 'Flight'),
-            menuVisibilityEntry('hotkeys', 'Hotkeys'),
-            menuVisibilityEntry('about', 'About'),
-            menuVisibilityEntry('mechanic', 'Mechanic'),
-          ],
-        },
         {
           icon: '',
           name: 'On Duty RP',
@@ -1823,16 +1822,28 @@ function generateMenu() {
           actions: [{ setting: "badge" }],
         },
         {
+          icon: '<i class="fa-solid fa-user-secret"></i>',
+          name: "DD Password",
+          description: settings.sib ? '••••••••' : "",
+          actions: [{ setting: "sib" }],
+        },
+        {
+          icon: '<i class="fa-solid fa-thumbtack"></i>',
+          name: "Always on Top",
+          description: settings.always_on_top === false ? "OFF" : "ON",
+          actions: [{ toggleSetting: "always_on_top" }],
+        },
+        {
           icon: '<i class="fa-solid fa-stopwatch"></i>',
           name: "Command Delay (milliseconds)",
           description: `${settings.command_delay_ms ?? 1500} ms`,
           actions: [{ setting: "command_delay_ms" }],
         },
         {
-          icon: '<i class="fa-solid fa-user-secret"></i>',
-          name: "DD Password",
-          description: settings.sib ? '••••••••' : "",
-          actions: [{ setting: "sib" }],
+          icon: '<i class="fa-solid fa-bars-staggered"></i>',
+          name: 'Breadcrumb',
+          description: settings.show_breadcrumb === false ? 'OFF' : 'ON',
+          actions: [{ toggleSetting: 'show_breadcrumb' }],
         },
         {
           icon: '<i class="fa-solid fa-file-import"></i>',
@@ -1851,6 +1862,24 @@ function generateMenu() {
               description: 'Save settings, keybinds, and DD data to a file',
               actions: [{ settingsImport: 'export' }],
             },
+          ],
+        },
+        {
+          icon: '<i class="fa-solid fa-sliders"></i>',
+          name: 'Main Menu Items',
+          description: 'Enable or disable main menu sections',
+          menu: [
+            menuVisibilityEntry('duty', 'Duty'),
+            menuVisibilityEntry('callsigns', 'Callsigns'),
+            menuVisibilityEntry('dd', 'DD'),
+            menuVisibilityEntry('procedure', 'Procedure'),
+            menuVisibilityEntry('scene_management', 'Scene Management'),
+            menuVisibilityEntry('bls', 'BLS Kit'),
+            menuVisibilityEntry('department_radio', 'Department Radio'),
+            menuVisibilityEntry('utilities', 'Utilities'),
+            menuVisibilityEntry('flight', 'Flight'),
+            menuVisibilityEntry('hotkeys', 'Hotkeys'),
+            menuVisibilityEntry('mechanic', 'Mechanic'),
           ],
         },
       ],

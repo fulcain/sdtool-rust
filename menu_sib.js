@@ -1,3 +1,20 @@
+function ddRadioBuiltins() {
+  return [
+    {
+      id: 'builtin_surveillance',
+      icon: '<i class="fa-solid fa-user-secret"></i>',
+      name: 'Conducting Surveillance on a Person of Interest',
+      message: '/dep SD to PD, show a unit entering your jurisdiction for surveillance on a person of interest',
+    },
+    {
+      id: 'builtin_gang',
+      icon: '<i class="fa-solid fa-people-group"></i>',
+      name: 'Gang-Related Investigation',
+      message: '/dep SD to PD, show a unit entering your jurisdiction for gang-related investigations',
+    },
+  ];
+}
+
 function menuTrace(quick) {
   let menu = [];
   menu.push({
@@ -221,8 +238,69 @@ function menuSib() {
     {
       icon: '<i class="fa-solid fa-walkie-talkie"></i>',
       name: 'Department Radio',
-      actions: [
-        { send: `/dep SD to PD, show a unit entering your juro for investigative purposes` }
+      menu: [
+        ...ddRadioBuiltins().map((b) => {
+          const isDeleted = (settings.deleted_department_radio || []).includes(b.id);
+          if (isDeleted) return null;
+          const override = (settings.custom_department_radio || []).find(c => c.id === b.id);
+          const call = override ? { ...b, ...override, isBuiltin: true } : { ...b, isBuiltin: true };
+          const desc = call.description || String(call.message || '').replace(/^\/dep\s+/i, '');
+          return {
+            icon: call.icon,
+            name: call.name,
+            description: desc,
+            menu: [
+              {
+                icon: '<i class="fa-solid fa-paper-plane"></i>',
+                name: 'Send',
+                description: call.message,
+                actions: [{ send: call.message }]
+              },
+              {
+                icon: '<i class="fa-solid fa-edit"></i>',
+                name: 'Edit Call',
+                actions: [{ editDepartmentRadio: call.id, isBuiltin: true }]
+              },
+              {
+                icon: '<i class="fa-solid fa-trash"></i>',
+                name: 'Delete Call',
+                actions: [{ deleteDepartmentRadio: call.id, isBuiltin: true }]
+              },
+            ]
+          };
+        }).filter(Boolean),
+        ...(settings.custom_department_radio || []).filter(c => !c.isBuiltin).map((call) => {
+          const desc = call.description || String(call.message || '').replace(/^\/dep\s+/i, '');
+          return {
+            icon: '<i class="fa-solid fa-radio"></i>',
+            name: call.name,
+            description: desc,
+            menu: [
+              {
+                icon: '<i class="fa-solid fa-paper-plane"></i>',
+                name: 'Send',
+                description: call.message,
+                actions: [{ send: call.message }]
+              },
+              {
+                icon: '<i class="fa-solid fa-edit"></i>',
+                name: 'Edit Call',
+                actions: [{ editDepartmentRadio: call.id }]
+              },
+              {
+                icon: '<i class="fa-solid fa-trash"></i>',
+                name: 'Delete Call',
+                actions: [{ deleteDepartmentRadio: call.id }]
+              },
+            ]
+          };
+        }),
+        {
+          icon: '<i class="fa-solid fa-plus"></i>',
+          name: 'Add Custom Department Radio Call',
+          description: 'Create a custom department radio message',
+          actions: [{ addDepartmentRadio: true }],
+        },
       ]
     },
     {

@@ -307,6 +307,7 @@ async function executeActions(item, actions) {
             'down': 'Navigate Down',
             'back': 'Go Back / Close Menu',
             'enter': 'Enter / Select',
+            'screenshot': 'Screenshot Hotkey',
             'copy_lp': 'Copy LP from Chat',
             'cruise_80': '/cruise 80',
             'cruise_120': '/cruise 120',
@@ -367,6 +368,84 @@ async function executeActions(item, actions) {
         });
       } else {
         await window.electronAPI.sendEvent("blur", null);
+      }
+    }
+
+    if (action.addDepartmentRadio) {
+      await window.electronAPI.sendEvent("focus", null);
+      const nameResult = await Swal.fire({
+        title: "Add Department Radio Call",
+        text: "Enter a name for this call",
+        input: "text",
+        showCancelButton: true,
+        confirmButtonText: "Next",
+        inputValidator: (value) => value ? undefined : "Please enter a name",
+      });
+      if (!nameResult.isConfirmed) {
+        await window.electronAPI.sendEvent("blur", null);
+        return;
+      }
+      const messageResult = await Swal.fire({
+        title: "Add Department Radio Call",
+        text: "Enter the full command starting with /dep (e.g., /dep SD to PD, <your message>). The description is set automatically.",
+        input: "text",
+        inputPlaceholder: "/dep SD to PD, ...",
+        showCancelButton: true,
+        confirmButtonText: "Save",
+        inputValidator: (value) => {
+          if (!value) return "Please enter a message";
+          return undefined;
+        },
+      });
+      if (messageResult.isConfirmed) {
+        let raw = sanitizeString(messageResult.value || '', 2000).replace(/[.]+$/, '');
+        // Make sure the command uses /dep (prepend it if the user forgot).
+        if (!/^\/dep\b/i.test(raw)) raw = `/dep ${raw}`;
+        const message = raw.replace(/\s+/g, ' ');
+        // Auto description: same text without the leading /dep.
+        const description = message.replace(/^\/dep\s+/i, '');
+        settings.custom_department_radio = settings.custom_department_radio || [];
+        settings.custom_department_radio.push({
+          id: `department_radio_${Date.now()}`,
+          name: sanitizeString(nameResult.value || '', 100),
+          message,
+          description,
+        });
+        // Save first, then refresh — never let a refresh error lose the change.
+        window.electronAPI.sendEvent("settings", settings, null);
+        refreshMenu();
+      }
+      await window.electronAPI.sendEvent("blur", null);
+    }
+
+    if (action.editDepartmentRadio) {
+      const callId = action.editDepartmentRadio;
+      const isBuiltin = action.isBuiltin;
+      console.log("editDepartmentRadio", callId, "builtin:", isBuiltin);
+
+      // Always clear the in-progress footer, even on cancel or error, so the
+      // app is never stuck in "In Progress".
+      try {
+        await doEditDepartmentRadio(callId, isBuiltin);
+      } catch (error) {
+        console.error("editDepartmentRadio failed:", error);
+      } finally {
+        markCompleted();
+      }
+    }
+
+    if (action.deleteDepartmentRadio) {
+      const callId = action.deleteDepartmentRadio;
+      const isBuiltin = action.isBuiltin;
+      console.log("deleteDepartmentRadio", callId, "builtin:", isBuiltin);
+
+      // Same guarantee: never leave the footer stuck in "In Progress".
+      try {
+        await doDeleteDepartmentRadio(callId, isBuiltin);
+      } catch (error) {
+        console.error("deleteDepartmentRadio failed:", error);
+      } finally {
+        markCompleted();
       }
     }
 
@@ -648,6 +727,26 @@ async function executeActions(item, actions) {
       }
     }
 
+    if (action.toggleSetting) {
+      if (action.toggleSetting === "always_on_top") {
+        settings.always_on_top = settings.always_on_top !== true;
+        window.electronAPI.sendEvent("window-setting", {
+          setting: "always_on_top",
+          value: settings.always_on_top,
+        });
+        refreshMenu();
+        window.electronAPI.sendEvent("message", {
+          type: "success",
+          message: `Always on Top ${settings.always_on_top ? "enabled" : "disabled"}`
+        });
+      } else if (action.toggleSetting === "show_breadcrumb") {
+        settings.show_breadcrumb = settings.show_breadcrumb === false;
+        updateBreadcrumb();
+        refreshMenu();
+      }
+      window.electronAPI.sendEvent("settings", settings, null);
+    }
+
     if (action.toggleMenu) {
       const visibility = { ...(settings.menu_visibility || {}) };
       const wasEnabled = visibility[action.toggleMenu] !== false;
@@ -716,6 +815,94 @@ async function executeActions(item, actions) {
     }
   }
   markCompleted();
+}
+
+async function doEditDepartmentRadio(callId, isBuiltin) {
+  const list = settings.custom_department_radio || [];
+  const builtins = typeof ddRadioBuiltins === 'function' ? ddRadioBuiltins() : [];
+  const call = list.find(c => c.id === callId)
+    || builtins.find(b => b.id === callId);
+  if (!call) return;
+
+  await window.electronAPI.sendEvent("focus", null);
+
+  const nameResult = await Swal.fire({
+    title: "Edit Department Radio Call",
+    text: "Edit the name",
+    input: "text",
+    inputValue: call.name,
+    showCancelButton: true,
+    confirmButtonText: "Next",
+    inputValidator: (value) => value ? undefined : "Please enter a name",
+  });
+  if (!nameResult.isConfirmed) {
+    await window.electronAPI.sendEvent("blur", null);
+    return;
+  }
+
+  const messageResult = await Swal.fire({
+    title: "Edit Department Radio Call",
+    text: "Edit the full command (must start with /dep). The description updates automatically.",
+    input: "text",
+    inputValue: call.message || '',
+    inputPlaceholder: "/dep SD to PD, ...",
+    showCancelButton: true,
+    confirmButtonText: "Save",
+    inputValidator: (value) => value ? undefined : "Please enter a message",
+  });
+  if (messageResult.isConfirmed) {
+    let raw = sanitizeString(messageResult.value || '', 2000).replace(/[.]+$/, '');
+    if (!/^\/dep\b/i.test(raw)) raw = `/dep ${raw}`;
+    const message = raw.replace(/\s+/g, ' ');
+
+    if (isBuiltin) {
+      let entry = list.find(c => c.id === callId);
+      if (!entry) {
+        const base = builtins.find(b => b.id === callId);
+        entry = { id: callId, isBuiltin: true, name: base.name, message: base.message };
+        settings.custom_department_radio.push(entry);
+      }
+      entry.name = sanitizeString(nameResult.value || '', 100);
+      entry.message = message;
+      entry.description = message.replace(/^\/dep\s+/i, '');
+    } else {
+      call.name = sanitizeString(nameResult.value || '', 100);
+      call.message = message;
+      call.description = message.replace(/^\/dep\s+/i, '');
+    }
+    // Save first, then refresh — never let a refresh error lose the change.
+    window.electronAPI.sendEvent("settings", settings, null);
+    refreshMenu();
+  }
+  await window.electronAPI.sendEvent("blur", null);
+}
+
+async function doDeleteDepartmentRadio(callId, isBuiltin) {
+  await window.electronAPI.sendEvent("focus", null);
+  const confirmResult = await Swal.fire({
+    title: 'Delete Call?',
+    text: 'Are you sure you want to delete this department radio call?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#d33',
+  });
+  if (confirmResult.isConfirmed) {
+    if (isBuiltin) {
+      settings.deleted_department_radio = settings.deleted_department_radio || [];
+      if (!settings.deleted_department_radio.includes(callId)) {
+        settings.deleted_department_radio.push(callId);
+      }
+      settings.custom_department_radio = (settings.custom_department_radio || []).filter(c => c.id !== callId);
+    } else {
+      settings.custom_department_radio = (settings.custom_department_radio || []).filter(c => c.id !== callId);
+    }
+    // Save first, then refresh — never let a refresh error lose the change.
+    window.electronAPI.sendEvent("settings", settings, null);
+    refreshMenu();
+  }
+  await window.electronAPI.sendEvent("blur", null);
 }
 
 function refreshMenu() {
@@ -814,11 +1001,32 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+function updateBreadcrumb() {
+  const breadcrumb = document.getElementById("breadcrumb");
+  if (!breadcrumb) return;
+  if (settings.show_breadcrumb === false) {
+    breadcrumb.style.display = "none";
+    return;
+  }
+  breadcrumb.style.display = "";
+  const labels = ["Home"];
+  let menuLevel = menu;
+  for (const parentIndex of indexStack) {
+    const parent = menuLevel?.[parentIndex];
+    if (!parent) break;
+    labels.push(String(parent.name).replace(/^[✓✗]\s*/, ""));
+    menuLevel = parent.menu;
+  }
+  breadcrumb.textContent = labels.join("  ›  ");
+}
+
 function populateMenu(menuItems) {
+  updateBreadcrumb();
   const tbody = document.querySelector("table tbody");
   tbody.innerHTML = ""; // Clear the table for the new menu
 
   menuItems.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
     if (Object.keys(item).length <= 0) return;
 
     const row = tbody.insertRow();

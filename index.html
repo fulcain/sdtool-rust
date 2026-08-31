@@ -21,7 +21,8 @@
       crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <style>
       body {
-        background: rgba(0, 0, 0);
+        background: #000000;
+        color: white;
       }
 
       .title {
@@ -29,6 +30,16 @@
         padding: 5px;
         text-align: center;
         color: white;
+      }
+
+      #breadcrumb {
+        color: white;
+        background: #000000;
+        padding: 4px 8px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       #table-menu td {
@@ -67,6 +78,7 @@
 
   <body>
     <h1 class="title">SD Tool v<span class="app-version">0.0.0</span></h1>
+    <div id="breadcrumb" aria-label="Current location">Home</div>
     <table class="table" id="table-menu">
       <tbody></tbody>
     </table>

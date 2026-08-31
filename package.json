@@ -14,6 +14,7 @@
     "@nut-tree-fork/nut-js": "^4.2.6",
     "active-win": "^8.2.1",
     "copy-paste": "^1.5.3",
+    "koffi": "^3.1.6",
     "screenshot-desktop": "^1.15.0",
     "sharp": "^0.33.2",
     "tesseract.js": "^5.0.5"
@@ -31,27 +32,24 @@
       "!*.log",
       "!autohotkey{,/**/*}"
     ],
-    "extraResources": [
-      {
-        "from": "autohotkey",
-        "to": "autohotkey",
-        "filter": [
-          "AutoHotkey.exe"
-        ]
-      }
-    ],
     "win": {
       "target": [
         "nsis"
       ],
+      "requestedExecutionLevel": "requireAdministrator",
       "icon": "LSSD.png",
       "artifactName": "SD Tool Setup ${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
+      "runAfterFinish": true,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     }
+  },
+  "allowScripts": {
+    "koffi@3.1.6": true
   }
 }

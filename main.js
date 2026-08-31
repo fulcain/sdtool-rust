@@ -7,9 +7,9 @@ const fs = require("fs");
 const { exec } = require('child_process');
 const os = require("os");
 const { spawn } = require("child_process");
-const AHK_EXE = process.env.AHK_EXE || (app.isPackaged
-  ? path.join(process.resourcesPath, "autohotkey", "AutoHotkey.exe")
-  : "C:\\Program Files\\AutoHotkey\\AutoHotkey.exe");
+const nativeInput = require('./native-input.js');
+
+let mainWindow = null;
 
 const WINDOWS_KEY_CODES = {
   T: 0x54,
@@ -19,7 +19,6 @@ const WINDOWS_KEY_CODES = {
 };
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
-const ahkSleep = milliseconds => sleep(milliseconds);
 const screenshot = require('screenshot-desktop');
 const sharp = require('sharp');
 const activeWin = require('active-win');
@@ -86,7 +85,8 @@ function createWindow() {
     fullscreenable: false,
     maximizable: false,
     autoHideMenuBar: true,
-    // alwaysOnTop: true,
+    alwaysOnTop: loadAlwaysOnTopSetting(),
+    skipTaskbar: false,
     // Uncomment below for framed
     // focusable: true,
     // frame: true,
@@ -159,19 +159,20 @@ function createWindow() {
         bindKey(win, keybinds.down ?? null, 'Ctrl+Shift+Down', 'handleKeyPress', 'Down');
         bindKey(win, keybinds.back ?? null, 'Ctrl+Shift+Left', 'handleKeyPress', 'Back');
         bindKey(win, keybinds.enter ?? null, 'Ctrl+Shift+Right', 'handleKeyPress', 'Enter');
+        bindKey(win, keybinds.screenshot ?? 'F8', 'F8', 'captureAndRecognizeScreen');
 
         // Built-in optional keybinds
-        if (keybinds.cruise_80) bindKey(win, keybinds.cruise_80, null, 'send', '/cruise 80');
-        if (keybinds.cruise_145) bindKey(win, keybinds.cruise_145, null, 'send', '/cruise 145');
-        if (keybinds.cruise_120) bindKey(win, keybinds.cruise_120, null, 'send', '/cruise 120');
-        if (keybinds.gate) bindKey(win, keybinds.gate, null, 'send', '/gate');
-        if (keybinds.setcall) bindKey(win, keybinds.setcall, null, 'send', '/setcall -1');
-        if (keybinds.delcruiser) bindKey(win, keybinds.delcruiser, null, 'send', '/delcruiser');
-        if (keybinds.paytoll) bindKey(win, keybinds.paytoll, null, 'send', '/paytoll');
-        if (keybinds.remove_blockade) bindKey(win, keybinds.remove_blockade, null, 'send', '/removeblockade');
-        if (keybinds.remove_all_blockades) bindKey(win, keybinds.remove_all_blockades, null, 'send', '/removeallblockades');
-        if (keybinds.take_stinger) bindKey(win, keybinds.take_stinger, null, 'send', '/takestinger');
-        if (keybinds.copy_lp) bindKey(win, keybinds.copy_lp, null, 'send', '/copy_lp');
+        if (keybinds.cruise_80) bindKey(win, keybinds.cruise_80, null, 'sendFast', '/cruise 80');
+        if (keybinds.cruise_145) bindKey(win, keybinds.cruise_145, null, 'sendFast', '/cruise 145');
+        if (keybinds.cruise_120) bindKey(win, keybinds.cruise_120, null, 'sendFast', '/cruise 120');
+        if (keybinds.gate) bindKey(win, keybinds.gate, null, 'sendFast', '/gate');
+        if (keybinds.setcall) bindKey(win, keybinds.setcall, null, 'sendFast', '/setcall -1');
+        if (keybinds.delcruiser) bindKey(win, keybinds.delcruiser, null, 'sendFast', '/delcruiser');
+        if (keybinds.paytoll) bindKey(win, keybinds.paytoll, null, 'sendFast', '/paytoll');
+        if (keybinds.remove_blockade) bindKey(win, keybinds.remove_blockade, null, 'sendFast', '/removeblockade');
+        if (keybinds.remove_all_blockades) bindKey(win, keybinds.remove_all_blockades, null, 'sendFast', '/removeallblockades');
+        if (keybinds.take_stinger) bindKey(win, keybinds.take_stinger, null, 'sendFast', '/takestinger');
+        if (keybinds.copy_lp) bindKey(win, keybinds.copy_lp, null, 'sendFast', '/copy_lp');
 
         // Custom keybinds
         if (settings.custom_keybinds && Array.isArray(settings.custom_keybinds)) {
@@ -218,9 +219,11 @@ function createWindow() {
     });
   });
 
+  mainWindow = win;
   win.loadFile("index.html");
 
   win.on("closed", () => {
+    if (mainWindow === win) mainWindow = null;
     app.quit();
   });
 
@@ -234,6 +237,18 @@ function createWindow() {
   // Register global shortcuts for numpad keys
 
   keyboard.config.autoDelayMs = 5;
+
+  ipcMain.on("window-setting", (_event, data) => {
+    if (data?.setting === "always_on_top") {
+      const enabled = data.value === true;
+      applyAlwaysOnTop(enabled);
+    }
+  });
+
+  // Reapply the saved state after creation and page load. Windows 11 can
+  // otherwise reset the z-order while Electron is loading the renderer.
+  applyAlwaysOnTop(loadAlwaysOnTopSetting());
+  win.webContents.once("did-finish-load", () => applyAlwaysOnTop(loadAlwaysOnTopSetting()));
 
   ipcMain.on("settings", (event, data) => {
     // Sanitize all input data before saving
@@ -345,10 +360,9 @@ function createWindow() {
   });
 
   ipcMain.on("send-key", (event, data) => {
-    // Use the same AHK input path as pasted commands. It is more compatible
-    // with FiveM than Electron/nut-js key events, especially for F1.
+    // Send the key via native scancode input so it registers in FiveM.
     if (data === 'F1') {
-      void sendFiveMAhkKey("F1").catch(error => console.error("Failed to send key:", error));
+      try { nativeInput.tapKey(data); } catch (error) { console.error("Failed to send key:", error); }
     }
   });
 
@@ -412,21 +426,27 @@ function createWindow() {
 function bindKey(win, key, defaultKey, func, param) {
   try {
     if (key == null) key = defaultKey;
+    if (!key) return;
 
+    if (func == 'sendFast')
+      globalShortcut.register(key, () => { sendFast(param); });
     if (func == 'handleKeyPress')
       globalShortcut.register(key, () => win.webContents.send("key-press", param));
     if (func == 'send')
-      globalShortcut.register(key, () => { void send(param).catch(error => console.error("Failed to send command:", error)); });
+      globalShortcut.register(key, () => { send(param); });
     if (func == 'captureAndRecognizeScreen')
       globalShortcut.register(key, () => captureAndRecognizeScreen(win));
 
     console.log(`Bound ${key}`);
   } catch (e) {
     console.log(`Failed to bind ${key}. Error: ${e}`);
+    if (!defaultKey) return;
+    if (func == 'sendFast')
+      globalShortcut.register(defaultKey, () => { sendFast(param); });
     if (func == 'handleKeyPress')
       globalShortcut.register(defaultKey, () => win.webContents.send("key-press", param));
     if (func == 'send')
-      globalShortcut.register(defaultKey, () => { void send(param).catch(error => console.error("Failed to send command:", error)); });
+      globalShortcut.register(defaultKey, () => { send(param); });
     if (func == 'captureAndRecognizeScreen')
       globalShortcut.register(defaultKey, () => captureAndRecognizeScreen(win));
   }
@@ -434,18 +454,81 @@ function bindKey(win, key, defaultKey, func, param) {
 
 let sendQueue = Promise.resolve();
 
+// Native paste: use in-process scancode SendInput (a Windows feature that works
+// with FiveM — virtual-key emulation is ignored by the game, scan codes are not).
+// Mirrors the key sequence and timing that previously worked: T down, brief gap,
+// T up, wait for chat, Ctrl+V, wait, Enter. Returns true if the OS accepted every
+// key event. Logs acceptance so failures are visible in the main-process console.
+async function nativePaste(sanitized, fast = false) {
+  const ok = (label, r) => {
+    if (!r) console.error(`native-paste: ${label} rejected by Windows (0 events injected)`);
+    return r;
+  };
+
+  // Timings confirmed to work reliably with FiveM (separate key events).
+  const chatOpen = 60;
+  const preEnter = 70;
+
+  // 1) Release any stuck modifiers (Alt/Ctrl etc. from the hotkey combo).
+  nativeInput.releaseModifiers();
+  await sleep(5);
+
+  // 2) Send T FIRST so chat opens the instant the hotkey fires — this avoids
+  //    any clipboard work delaying the very first keypress. Each key is sent
+  //    as its OWN SendInput call (down and up separated) because GTA V / FiveM
+  //    ignores keys whose down/up arrive coalesced in a single call.
+  if (!ok('T down', nativeInput.send([{ scan: 0x14, vk: 0x54, down: true }]))) return false;
+  await sleep(20);
+  if (!ok('T up', nativeInput.send([{ scan: 0x14, vk: 0x54, down: false }]))) return false;
+
+  // 3) Now set the command on the clipboard while the chat box is opening, so
+  //    its (potential) blocking never delays the T keypress.
+  try {
+    clipboard.writeText(sanitized);
+  } catch (error) {
+    console.error("native-paste: clipboard failed:", error);
+    return false;
+  }
+  await sleep(chatOpen);           // let FiveM open the chat box
+
+  // 4) Ctrl+V (paste).
+  if (!ok('Ctrl down', nativeInput.send([{ scan: 0x1D, vk: 0x11, down: true }]))) return false;
+  await sleep(10);
+  if (!ok('V down', nativeInput.send([{ scan: 0x2F, vk: 0x56, down: true }]))) return false;
+  await sleep(10);
+  if (!ok('V up', nativeInput.send([{ scan: 0x2F, vk: 0x56, down: false }]))) return false;
+  await sleep(10);
+  if (!ok('Ctrl up', nativeInput.send([{ scan: 0x1D, vk: 0x11, down: false }]))) return false;
+  await sleep(preEnter);
+
+  // 5) Enter (send the command).
+  if (!ok('Enter down', nativeInput.send([{ scan: 0x1C, vk: 0x0D, down: true }]))) return false;
+  await sleep(20);
+  const done = ok('Enter up', nativeInput.send([{ scan: 0x1C, vk: 0x0D, down: false }]));
+  return done;
+}
+
+// Hotkey send: fire nativePaste directly with a simple busy guard so two rapid
+// hotkeys can't overlap — but WITHOUT a promise queue (the promise chain sat
+// between the hotkey callback and nativePaste and could stall subsequent presses).
+let fastBusy = false;
+function sendFast(data) {
+  const sanitized = sanitizeString(data, 10000);
+  if (!sanitized || fastBusy) return;
+  fastBusy = true;
+  nativePaste(sanitized, true)
+    .catch(error => console.error("Failed to send command:", error))
+    .finally(() => {
+      fastBusy = false;
+    });
+}
+
 function send(data) {
   const sanitized = sanitizeString(data, 10000);
-  if (!sanitized) return Promise.resolve();
-
-  // Serialize game input, but let each command start as soon as the previous
-  // input sequence has completed. The renderer controls longer RP delays.
   sendQueue = sendQueue
     .catch(() => {})
-    .then(async () => {
-      clipboard.writeText(sanitized);
-      await sendFiveMAhkSequence();
-    });
+    .then(() => (sanitized ? nativePaste(sanitized) : Promise.resolve()))
+    .catch(error => console.error("Failed to send command:", error));
   return sendQueue;
 }
 
@@ -458,7 +541,7 @@ async function sendKey(key) {
   const nutKey = Key[key];
   if (!nutKey) throw new Error(`Unsupported key: ${key}`);
   await keyboard.pressKey(nutKey);
-  await ahkSleep(50);
+  await sleep(50);
   await keyboard.releaseKey(nutKey);
 }
 
@@ -473,7 +556,7 @@ async function sendFiveMKey(key) {
   if (!nutKey) throw new Error(`Unsupported FiveM key: ${key}`);
 
   await keyboard.pressKey(nutKey);
-  await ahkSleep(50);
+  await sleep(50);
   await keyboard.releaseKey(nutKey);
 }
 
@@ -481,35 +564,6 @@ async function typeString(data) {
   releaseModifierKeys();
   const sanitized = sanitizeString(data, 10000);
   if (sanitized) await keyboard.type(sanitized);
-}
-
-function sendFiveMAhkKey(key) {
-  return new Promise((resolve, reject) => {
-    const escapedKey = key.replace(/[^A-Za-z0-9]/g, '');
-    const command = `#NoTrayIcon\nSendMode, Input\nSetKeyDelay, 1, 1\nSendInput, {${escapedKey} down}\nSleep, 50\nSendInput, {${escapedKey} up}\nSleep, 100\nExitApp`;
-    const child = spawn(AHK_EXE, ["/ErrorStdOut", "*"], { windowsHide: true });
-    let output = "";
-    child.stdout?.on("data", data => { output += data; });
-    child.stderr?.on("data", data => { output += data; });
-    child.on("error", reject);
-    child.on("close", code => code === 0 ? resolve() : reject(new Error(`AutoHotkey failed with code ${code}: ${output}`)));
-    child.stdin.write(command);
-    child.stdin.end();
-  });
-}
-
-function sendFiveMAhkSequence() {
-  return new Promise((resolve, reject) => {
-    const command = `#NoTrayIcon\nSendMode, Input\nSetKeyDelay, 1, 1\nSetControlDelay, -1\nSetWinDelay, -1\nSendInput, {t down}\nSleep, 150\nSendInput, {t up}\nSleep, 250\nSendInput, {Ctrl down}\nSleep, 30\nSendInput, {v down}\nSleep, 30\nSendInput, {v up}\nSleep, 30\nSendInput, {Ctrl up}\nSleep, 250\nSendInput, {Enter down}\nSleep, 30\nSendInput, {Enter up}\nSleep, 100\nExitApp`;
-    const child = spawn(AHK_EXE, ["/ErrorStdOut", "*"], { windowsHide: true });
-    let output = "";
-    child.stdout?.on("data", data => { output += data; });
-    child.stderr?.on("data", data => { output += data; });
-    child.on("error", reject);
-    child.on("close", code => code === 0 ? resolve() : reject(new Error(`AutoHotkey failed with code ${code}: ${output}`)));
-    child.stdin.write(command);
-    child.stdin.end();
-  });
 }
 
 function sendWindowsKey(key) {
@@ -549,12 +603,16 @@ function sendWindowsKey(key) {
 }
 
 function releaseModifierKeys() {
-  keyboard.releaseKey(Key.LeftControl);
-  keyboard.releaseKey(Key.LeftAlt);
-  keyboard.releaseKey(Key.LeftShift);
-  keyboard.releaseKey(Key.RightControl);
-  keyboard.releaseKey(Key.RightAlt);
-  keyboard.releaseKey(Key.RightShift);
+  try {
+    keyboard.releaseKey(Key.LeftControl);
+    keyboard.releaseKey(Key.LeftAlt);
+    keyboard.releaseKey(Key.LeftShift);
+    keyboard.releaseKey(Key.RightControl);
+    keyboard.releaseKey(Key.RightAlt);
+    keyboard.releaseKey(Key.RightShift);
+  } catch (error) {
+    console.error("releaseModifierKeys failed:", error);
+  }
 }
 
 app.on("ready", () => {
@@ -584,6 +642,24 @@ function saveWindowState(state) {
 }
 
 // Function to load window state (position and size) from a file
+function applyAlwaysOnTop(enabled) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setAlwaysOnTop(enabled === true, 'screen-saver');
+  if (enabled === true) mainWindow.moveTop();
+}
+
+function loadAlwaysOnTopSetting() {
+  try {
+    const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+    if (!fs.existsSync(settingsPath)) return true;
+    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    return settings.always_on_top !== false;
+  } catch (error) {
+    console.error('Failed to load always-on-top setting:', error);
+    return true;
+  }
+}
+
 function loadWindowState() {
   const filePath = path.join(app.getPath('userData'), 'window-position.json');
   if (fs.existsSync(filePath)) {
