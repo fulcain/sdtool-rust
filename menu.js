@@ -747,7 +747,7 @@ function generateMenu() {
         {
           icon: '<i class="fa-solid fa-traffic-light"></i>',
           name: "10-55 Traffic Stop",
-          menu: [],
+          menu: menuTrafficStop(),
         },
         {
           icon: '<i class="fa-solid fa-ban"></i>',
