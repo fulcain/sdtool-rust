@@ -1473,12 +1473,6 @@ function generateMenu() {
       name: "Hotkeys",
       menu: [
         {
-          icon: '<i class="fa-solid fa-camera"></i>',
-          name: 'Screenshot Hotkey',
-          description: keybinds.screenshot || 'Default: F1',
-          actions: [{ keybind: "screenshot" }],
-        },
-        {
           icon: '<i class="fa-solid fa-arrow-up"></i>',
           name: 'Navigate Up',
           description: keybinds.up || '',
@@ -1724,12 +1718,6 @@ function generateMenu() {
             },
           ],
         })),
-        {
-          icon: '<i class="fa-solid fa-radio"></i>',
-          name: 'Add Custom Department Radio Call',
-          description: 'Create a custom department radio message',
-          actions: [{ addDepartmentRadio: true }],
-        },
         {
           icon: '<i class="fa-solid fa-plus"></i>',
           name: 'Add Custom Keybind',

@@ -19,7 +19,6 @@ const WINDOWS_KEY_CODES = {
 };
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
-const screenshot = require('screenshot-desktop');
 const sharp = require('sharp');
 const activeWin = require('active-win');
 
@@ -159,7 +158,6 @@ function createWindow() {
         bindKey(win, keybinds.down ?? null, 'Ctrl+Shift+Down', 'handleKeyPress', 'Down');
         bindKey(win, keybinds.back ?? null, 'Ctrl+Shift+Left', 'handleKeyPress', 'Back');
         bindKey(win, keybinds.enter ?? null, 'Ctrl+Shift+Right', 'handleKeyPress', 'Enter');
-        bindKey(win, keybinds.screenshot ?? 'F8', 'F8', 'captureAndRecognizeScreen');
 
         // Built-in optional keybinds
         if (keybinds.cruise_80) bindKey(win, keybinds.cruise_80, null, 'sendFast', '/cruise 80');
@@ -434,8 +432,6 @@ function bindKey(win, key, defaultKey, func, param) {
       globalShortcut.register(key, () => win.webContents.send("key-press", param));
     if (func == 'send')
       globalShortcut.register(key, () => { send(param); });
-    if (func == 'captureAndRecognizeScreen')
-      globalShortcut.register(key, () => captureAndRecognizeScreen(win));
 
     console.log(`Bound ${key}`);
   } catch (e) {
@@ -447,8 +443,6 @@ function bindKey(win, key, defaultKey, func, param) {
       globalShortcut.register(defaultKey, () => win.webContents.send("key-press", param));
     if (func == 'send')
       globalShortcut.register(defaultKey, () => { send(param); });
-    if (func == 'captureAndRecognizeScreen')
-      globalShortcut.register(defaultKey, () => captureAndRecognizeScreen(win));
   }
 }
 
@@ -667,9 +661,4 @@ function loadWindowState() {
     return state;
   }
   return null;
-}
-
-// Function to capture the screen and perform OCR
-async function captureAndRecognizeScreen(win) {
-
 }

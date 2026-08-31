@@ -134,7 +134,11 @@ async function executeActions(item, actions) {
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
 
-    if (action.required) {
+    // Guard: only settings-requirement actions carry an ARRAY of setting names
+    // (e.g. { required: ["badge"] }). Keybind actions use a boolean flag
+    // (e.g. { keybind: "up", required: true }) and must not hit this block,
+    // otherwise true.forEach(...) throws and leaves the app stuck "In Progress".
+    if (Array.isArray(action.required)) {
       console.log("required", action.required);
       let breakActions = false;
       action.required.forEach((item, index) => {
@@ -307,7 +311,6 @@ async function executeActions(item, actions) {
             'down': 'Navigate Down',
             'back': 'Go Back / Close Menu',
             'enter': 'Enter / Select',
-            'screenshot': 'Screenshot Hotkey',
             'copy_lp': 'Copy LP from Chat',
             'cruise_80': '/cruise 80',
             'cruise_120': '/cruise 120',
