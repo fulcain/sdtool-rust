@@ -338,7 +338,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_1'] },
                 { set: { setting: "active_callsign", value: settings.callsign_1 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_1}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_1}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_1}` },
               ],
@@ -349,7 +349,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_2'] },
                 { set: { setting: "active_callsign", value: settings.callsign_2 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_2}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_2}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_2}` },
               ],
@@ -360,7 +360,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_3'] },
                 { set: { setting: "active_callsign", value: settings.callsign_3 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_3}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_3}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_3}` },
               ],
@@ -371,7 +371,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_4'] },
                 { set: { setting: "active_callsign", value: settings.callsign_4 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_4}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_4}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_4}` },
               ],
@@ -382,7 +382,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_5'] },
                 { set: { setting: "active_callsign", value: settings.callsign_5 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_5}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_5}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_5}` },
               ],
@@ -393,7 +393,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_6'] },
                 { set: { setting: "active_callsign", value: settings.callsign_6 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_6}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_6}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_6}` },
               ],
@@ -404,7 +404,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_7'] },
                 { set: { setting: "active_callsign", value: settings.callsign_7 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_7}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_7}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_7}` },
               ],
@@ -415,7 +415,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_8'] },
                 { set: { setting: "active_callsign", value: settings.callsign_8 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_8}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_8}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_8}` },
               ],
@@ -426,7 +426,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_9'] },
                 { set: { setting: "active_callsign", value: settings.callsign_9 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_9}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_9}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_9}` },
               ],
@@ -437,7 +437,7 @@ function generateMenu() {
               actions: [
                 { required: ['badge', 'callsign_10'] },
                 { set: { setting: "active_callsign", value: settings.callsign_10 } },
-                { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_10}` },
+                { send: `/rlow ${settings.badge} start of watch under ${settings.callsign_10}` },
                 { delay: 1500 },
                 { send: `/createunit ${settings.callsign_10}` },
               ],
@@ -453,7 +453,7 @@ function generateMenu() {
               name: `${settings.callsign_1 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_1"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_1}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_1}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_1}` },
                 {
@@ -469,7 +469,7 @@ function generateMenu() {
               name: `${settings.callsign_2 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_2"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_2}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_2}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_2}` },
                 { set: { setting: "active_callsign", value: settings.callsign_2 } }
@@ -480,7 +480,7 @@ function generateMenu() {
               name: `${settings.callsign_3 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_3"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_3}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_3}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_3}` },
                 {
@@ -496,7 +496,7 @@ function generateMenu() {
               name: `${settings.callsign_4 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_4"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_4}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_4}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_4}` },
                 {
@@ -512,7 +512,7 @@ function generateMenu() {
               name: `${settings.callsign_5 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_5"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_5}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_5}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_5}` },
                 {
@@ -528,7 +528,7 @@ function generateMenu() {
               name: `${settings.callsign_6 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_6"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_6}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_6}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_6}` },
                 {
@@ -544,7 +544,7 @@ function generateMenu() {
               name: `${settings.callsign_7 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_7"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_7}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_7}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_7}` },
                 {
@@ -560,7 +560,7 @@ function generateMenu() {
               name: `${settings.callsign_8 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_8"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_8}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_8}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_8}` },
                 {
@@ -576,7 +576,7 @@ function generateMenu() {
               name: `${settings.callsign_9 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_9"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_9}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_9}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_9}` },
                 {
@@ -592,7 +592,7 @@ function generateMenu() {
               name: `${settings.callsign_10 || ''}`,
               actions: [
                 { required: ["active_callsign", "callsign_10"] },
-                { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_10}` },
+                { send: `/rlow ${settings.badge} show me resuming watch under ${settings.callsign_10}` },
                 { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_10}` },
                 {
@@ -624,7 +624,7 @@ function generateMenu() {
               required: ["active_callsign", "joining_callsign"],
             },
             {
-              send: `/rlow ${settings.badge} to dispatch, show me leaving unit ${settings.active_callsign} and joining unit ${settings.joining_callsign}`,
+              send: `/rlow ${settings.badge} show me leaving unit ${settings.active_callsign} and joining unit ${settings.joining_callsign}`,
             },
             { delay: 1500 },
             { send: `/disbandunit` },
@@ -658,7 +658,7 @@ function generateMenu() {
           name: "End Watch",
           actions: [
             { required: ["badge", "active_callsign"] },
-            { send: `/rlow ${settings.badge} to dispatch, end of watch` },
+            { send: `/rlow ${settings.badge} end of watch` },
             { delay: 1500 },
             { send: "/disbandunit" },
             { delay: 1500 },
