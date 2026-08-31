@@ -284,17 +284,37 @@ function onDutyRp() {
   for (let i = 1; i <= 10; i++) {
     if (settings[`on_duty_${i}`] && settings[`on_duty_${i}`].length > 1) {
       actions.push({ send: settings[`on_duty_${i}`] });
-      actions.push({ delay: 1500 });
+      actions.push({ delay: 3500 });
     }
   }
 
   if (actions.length <= 0) return [{ required: ['on_duty_1'] }];
 
   actions.push({ send: `/time` });
-  actions.push({ delay: 1250 });
+  actions.push({ delay: 1500 });
   actions.push({ sendkey: `F1` });
 
   return actions;
+}
+
+const mainMenuKeys = {
+  Duty: 'duty', Callsigns: 'callsigns', DD: 'dd', Procedure: 'procedure',
+  'Scene Management': 'scene_management', 'BLS Kit': 'bls', 'Department Radio': 'department_radio',
+  Utilities: 'utilities', Flight: 'flight', Hotkeys: 'hotkeys', About: 'about', Mechanic: 'mechanic'
+};
+
+function isMenuEnabled(key) {
+  return settings.menu_visibility?.[key] !== false;
+}
+
+function menuVisibilityEntry(key, label) {
+  const enabled = isMenuEnabled(key);
+  return {
+    icon: enabled ? '<i class="fa-solid fa-toggle-on text-success"></i>' : '<i class="fa-solid fa-toggle-off text-muted"></i>',
+    name: `${enabled ? '✓' : '✗'} ${label}`,
+    description: enabled ? 'ON — select to turn off' : 'OFF — select to turn on',
+    actions: [{ toggleMenu: key }],
+  };
 }
 
 function generateMenu() {
@@ -319,7 +339,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_1'] },
                 { set: { setting: "active_callsign", value: settings.callsign_1 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_1}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_1}` },
               ],
             },
@@ -330,7 +350,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_2'] },
                 { set: { setting: "active_callsign", value: settings.callsign_2 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_2}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_2}` },
               ],
             },
@@ -341,7 +361,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_3'] },
                 { set: { setting: "active_callsign", value: settings.callsign_3 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_3}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_3}` },
               ],
             },
@@ -352,7 +372,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_4'] },
                 { set: { setting: "active_callsign", value: settings.callsign_4 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_4}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_4}` },
               ],
             },
@@ -363,7 +383,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_5'] },
                 { set: { setting: "active_callsign", value: settings.callsign_5 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_5}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_5}` },
               ],
             },
@@ -374,7 +394,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_6'] },
                 { set: { setting: "active_callsign", value: settings.callsign_6 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_6}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_6}` },
               ],
             },
@@ -385,7 +405,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_7'] },
                 { set: { setting: "active_callsign", value: settings.callsign_7 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_7}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_7}` },
               ],
             },
@@ -396,7 +416,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_8'] },
                 { set: { setting: "active_callsign", value: settings.callsign_8 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_8}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_8}` },
               ],
             },
@@ -407,7 +427,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_9'] },
                 { set: { setting: "active_callsign", value: settings.callsign_9 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_9}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_9}` },
               ],
             },
@@ -418,7 +438,7 @@ function generateMenu() {
                 { required: ['badge', 'callsign_10'] },
                 { set: { setting: "active_callsign", value: settings.callsign_10 } },
                 { send: `/rlow ${settings.badge} to dispatch, start of watch under ${settings.callsign_10}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/createunit ${settings.callsign_10}` },
               ],
             },
@@ -434,7 +454,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_1"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_1}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_1}` },
                 {
                   set: {
@@ -450,7 +470,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_2"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_2}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_2}` },
                 { set: { setting: "active_callsign", value: settings.callsign_2 } }
               ],
@@ -461,7 +481,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_3"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_3}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_3}` },
                 {
                   set: {
@@ -477,7 +497,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_4"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_4}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_4}` },
                 {
                   set: {
@@ -493,7 +513,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_5"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_5}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_5}` },
                 {
                   set: {
@@ -509,7 +529,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_6"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_6}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_6}` },
                 {
                   set: {
@@ -525,7 +545,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_7"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_7}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_7}` },
                 {
                   set: {
@@ -541,7 +561,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_8"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_8}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_8}` },
                 {
                   set: {
@@ -557,7 +577,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_9"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_9}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_9}` },
                 {
                   set: {
@@ -573,7 +593,7 @@ function generateMenu() {
               actions: [
                 { required: ["active_callsign", "callsign_10"] },
                 { send: `/rlow ${settings.badge} to dispatch, show me resuming watch under ${settings.callsign_10}` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/renameunit ${settings.callsign_10}` },
                 {
                   set: {
@@ -606,11 +626,11 @@ function generateMenu() {
             {
               send: `/rlow ${settings.badge} to dispatch, show me leaving unit ${settings.active_callsign} and joining unit ${settings.joining_callsign}`,
             },
-            { delay: 850 },
+            { delay: 1500 },
             { send: `/disbandunit` },
-            { delay: 850 },
+            { delay: 1500 },
             { send: `/leaveunit` },
-            { delay: 850 },
+            { delay: 1500 },
             { send: `/joinunit ${settings.joining_callsign}` },
             {
               set: {
@@ -627,7 +647,7 @@ function generateMenu() {
             {
               send: "/melow turns off their body cam and takes it off, placing it back on the charging dock",
             },
-            { delay: 2500 },
+            { delay: 4500 },
             {
               send: "/melow takes off their uniform and changes back into their civilian clothing",
             },
@@ -639,9 +659,9 @@ function generateMenu() {
           actions: [
             { required: ["badge", "active_callsign"] },
             { send: `/rlow ${settings.badge} to dispatch, end of watch` },
-            { delay: 850 },
+            { delay: 1500 },
             { send: "/disbandunit" },
-            { delay: 850 },
+            { delay: 1500 },
             { send: "/leaveunit" },
             {
               set: {
@@ -913,13 +933,13 @@ function generateMenu() {
               name: 'Take a picture of the vehicle',
               actions: [
                 { send: `/record` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/melow takes a picture of the vehicle` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/record` },
-                { delay: 850 },
+                { delay: 1500 },
                 { send: `/time` },
-                { delay: 1250 },
+                { delay: 1500 },
                 { sendkey: `F1` },
               ]
             },
@@ -1141,7 +1161,7 @@ function generateMenu() {
             {
               send: "/melow folds the barriers one by one, picking them up as they go along",
             },
-            { delay: 850 },
+            { delay: 1500 },
             { send: "/RemoveAllBlockades" },
           ],
         },
@@ -1716,16 +1736,23 @@ function generateMenu() {
       name: "Settings",
       menu: [
         {
-          icon: '<i class="fa-solid fa-file-import"></i>',
-          name: 'Import Settings',
-          description: 'Load settings, keybinds, and SIB data from a file',
-          actions: [{ settingsImport: 'import' }],
-        },
-        {
-          icon: '<i class="fa-solid fa-file-export"></i>',
-          name: 'Export Settings',
-          description: 'Save settings, keybinds, and SIB data to a file',
-          actions: [{ settingsImport: 'export' }],
+          icon: '<i class="fa-solid fa-sliders"></i>',
+          name: 'Main Menu Items',
+          description: 'Enable or disable main menu sections',
+          menu: [
+            menuVisibilityEntry('duty', 'Duty'),
+            menuVisibilityEntry('callsigns', 'Callsigns'),
+            menuVisibilityEntry('dd', 'DD'),
+            menuVisibilityEntry('procedure', 'Procedure'),
+            menuVisibilityEntry('scene_management', 'Scene Management'),
+            menuVisibilityEntry('bls', 'BLS Kit'),
+            menuVisibilityEntry('department_radio', 'Department Radio'),
+            menuVisibilityEntry('utilities', 'Utilities'),
+            menuVisibilityEntry('flight', 'Flight'),
+            menuVisibilityEntry('hotkeys', 'Hotkeys'),
+            menuVisibilityEntry('about', 'About'),
+            menuVisibilityEntry('mechanic', 'Mechanic'),
+          ],
         },
         {
           icon: '',
@@ -1796,13 +1823,45 @@ function generateMenu() {
           actions: [{ setting: "badge" }],
         },
         {
+          icon: '<i class="fa-solid fa-stopwatch"></i>',
+          name: "Command Delay (milliseconds)",
+          description: `${settings.command_delay_ms ?? 1500} ms`,
+          actions: [{ setting: "command_delay_ms" }],
+        },
+        {
           icon: '<i class="fa-solid fa-user-secret"></i>',
           name: "DD Password",
           description: settings.sib ? '••••••••' : "",
           actions: [{ setting: "sib" }],
         },
+        {
+          icon: '<i class="fa-solid fa-file-import"></i>',
+          name: 'Import / Export Settings',
+          description: 'Import or export settings, keybinds, and DD data',
+          menu: [
+            {
+              icon: '<i class="fa-solid fa-file-import"></i>',
+              name: 'Import Settings',
+              description: 'Load settings, keybinds, and DD data from a file',
+              actions: [{ settingsImport: 'import' }],
+            },
+            {
+              icon: '<i class="fa-solid fa-file-export"></i>',
+              name: 'Export Settings',
+              description: 'Save settings, keybinds, and DD data to a file',
+              actions: [{ settingsImport: 'export' }],
+            },
+          ],
+        },
       ],
     },
     menuMechanic()
-  ]
+  ];
+
+  menu = menu.filter((item) => item && (item.name === 'Settings' || !mainMenuKeys[item.name] || isMenuEnabled(mainMenuKeys[item.name])));
+
+  const settingsItem = menu.find((item) => item.name === 'Settings');
+  menu = menu.filter((item) => item.name !== 'Settings');
+  menu.push(settingsItem);
+
 }

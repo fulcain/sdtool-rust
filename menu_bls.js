@@ -9,7 +9,7 @@ function menuBLS() {
                 actions: [
                     {
                         send: "/melow grabs a BLS kit from the trunk of the cruiser",
-                        delay: 850,
+                        delay: 1500,
                         send: "/panim medbag"
                     },
                 ],
@@ -19,7 +19,7 @@ function menuBLS() {
                 name: "Set the BLS kit down",
                 actions: [
                     { send: "/melow sets the BLS kit on the ground" },
-                    { delay: 850 },
+                    { delay: 1500 },
                     { send: "/blockade bls" },
                 ],
             },
@@ -28,9 +28,9 @@ function menuBLS() {
                 name: "Inspect injuries",
                 actions: [
                     { send: "/anim medic" },
-                    { delay: 850 },
-                    { send: "/melow closely inspects you for any obvious injuries" },
                     { delay: 1500 },
+                    { send: "/melow closely inspects you for any obvious injuries" },
+                    { delay: 3500 },
                     { send: "/dolow What would I see?" },
                 ],
             },
@@ -39,7 +39,7 @@ function menuBLS() {
                 name: "Pick the BLS kit up",
                 actions: [
                     { send: "/melow picks the BLS kit up off the ground" },
-                    { delay: 850 },
+                    { delay: 1500 },
                     { send: "/removeblockade" },
                 ],
             },

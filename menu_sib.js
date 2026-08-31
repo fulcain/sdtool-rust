@@ -53,7 +53,7 @@ function menuTrace(quick) {
         actions.push({ send: `/trace ${data[i].number}` });
       } else {
         actions.push({ send: `/trace ${data[i].number}` });
-        actions.push({ delay: 1000 });
+        actions.push({ delay: 3000 });
         actions.push({ send: settings.last_trace == data[i].number ? `/ame opens the MDC and refreshes the trace` : `/ame opens the MDC, enters the phone number into the tracing app and clicks trace` });
         actions.push({ set: { setting: "last_trace", value: data[i].number } });
       }
@@ -99,7 +99,7 @@ function menuSib() {
           actions: [
             { required: ['trace'] },
             { send: `/trace ${settings.trace} ` },
-            { delay: 1000 },
+            { delay: 3000 },
             { send: settings.last_trace == settings.trace ? `/ame opens the MDC and refreshes the trace` : `/ame opens the MDC, enters the phone number into the tracing app and clicks trace` },
             { set: { setting: "last_trace", value: settings.trace } }
           ]
@@ -117,7 +117,7 @@ function menuSib() {
             {
               send: "/melow opens the glove compartment, retrieving a siren and fixing it to the vehicle",
             },
-            { delay: 850 },
+            { delay: 1500 },
             { send: "/siren" },
           ],
         },
@@ -128,7 +128,7 @@ function menuSib() {
             {
               send: "/melow removes the siren from the vehicle and places it back in the glove compartment",
             },
-            { delay: 850 },
+            { delay: 1500 },
             { send: "/siren" },
           ],
         },
@@ -230,9 +230,9 @@ function menuSib() {
       name: 'Civilian Clothes RP',
       actions: [
         { send: `/melow detaches thier bodycam, changes into their civilian clothes, then reattaches their bodycam` },
-        { delay: 1000 },
+        { delay: 3000 },
         { send: `/time` },
-        { delay: 1000 },
+        { delay: 3000 },
         { sendkey: `F1` }
       ]
     },

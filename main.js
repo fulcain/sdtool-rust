@@ -75,7 +75,7 @@ function validateUrl(url) {
 }
 
 function createWindow() {
-  // Use the original SD Tool profile so this FiveM-compatible build shares all settings.
+  // Use the original sdtool profile so this FiveM-compatible build shares all settings.
   app.setPath('userData', path.join(os.homedir(), 'AppData', 'Roaming', 'sdtool'));
   const lastState = loadWindowState();
 
@@ -285,10 +285,10 @@ function createWindow() {
     const filePath = path.join(app.getPath("userData"), "sib.json");
     fs.writeFile(filePath, jsonData, (err) => {
       if (err) {
-        event.reply("sib-save-error", "Failed to save SIB.");
+        event.reply("sib-save-error", "Failed to save DD data.");
         throw err;
       }
-      event.reply("sib-save-success", "SIB saved successfully.");
+      event.reply("sib-save-success", "DD data saved successfully.");
     });
   });
 
@@ -299,8 +299,8 @@ function createWindow() {
 
     if (action === "export") {
       const result = await dialog.showSaveDialog(win, {
-        title: "Export SD Tool settings",
-        defaultPath: "SD Tool settings.json",
+        title: "Export sdtool settings",
+        defaultPath: "sdtool settings.json",
         filters: [{ name: "JSON files", extensions: ["json"] }]
       });
       if (result.canceled || !result.filePath) return { canceled: true };
@@ -315,7 +315,7 @@ function createWindow() {
 
     if (action === "import") {
       const result = await dialog.showOpenDialog(win, {
-        title: "Import SD Tool settings",
+        title: "Import sdtool settings",
         properties: ["openFile"],
         filters: [{ name: "JSON files", extensions: ["json"] }]
       });
@@ -345,10 +345,10 @@ function createWindow() {
   });
 
   ipcMain.on("send-key", (event, data) => {
-    releaseModifierKeys();
-    // FiveM uses F1 for the screenshot/capture action.
+    // Use the same AHK input path as pasted commands. It is more compatible
+    // with FiveM than Electron/nut-js key events, especially for F1.
     if (data === 'F1') {
-      void sendFiveMKey("F1").catch(error => console.error("Failed to send key:", error));
+      void sendFiveMAhkKey("F1").catch(error => console.error("Failed to send key:", error));
     }
   });
 
@@ -432,12 +432,21 @@ function bindKey(win, key, defaultKey, func, param) {
   }
 }
 
-async function send(data) {
-  const sanitized = sanitizeString(data, 10000);
-  if (!sanitized) return;
+let sendQueue = Promise.resolve();
 
-  clipboard.writeText(sanitized);
-  await sendFiveMAhkSequence();
+function send(data) {
+  const sanitized = sanitizeString(data, 10000);
+  if (!sanitized) return Promise.resolve();
+
+  // Serialize game input, but let each command start as soon as the previous
+  // input sequence has completed. The renderer controls longer RP delays.
+  sendQueue = sendQueue
+    .catch(() => {})
+    .then(async () => {
+      clipboard.writeText(sanitized);
+      await sendFiveMAhkSequence();
+    });
+  return sendQueue;
 }
 
 async function sendKey(key) {
@@ -474,9 +483,24 @@ async function typeString(data) {
   if (sanitized) await keyboard.type(sanitized);
 }
 
+function sendFiveMAhkKey(key) {
+  return new Promise((resolve, reject) => {
+    const escapedKey = key.replace(/[^A-Za-z0-9]/g, '');
+    const command = `#NoTrayIcon\nSendMode, Input\nSetKeyDelay, 1, 1\nSendInput, {${escapedKey} down}\nSleep, 50\nSendInput, {${escapedKey} up}\nSleep, 100\nExitApp`;
+    const child = spawn(AHK_EXE, ["/ErrorStdOut", "*"], { windowsHide: true });
+    let output = "";
+    child.stdout?.on("data", data => { output += data; });
+    child.stderr?.on("data", data => { output += data; });
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve() : reject(new Error(`AutoHotkey failed with code ${code}: ${output}`)));
+    child.stdin.write(command);
+    child.stdin.end();
+  });
+}
+
 function sendFiveMAhkSequence() {
   return new Promise((resolve, reject) => {
-    const command = `SendMode, Event\nSetKeyDelay, 1\nSendEvent, {t down}\nSleep, 50\nSendEvent, {t up}\nSleep, 500\nSendEvent, {Ctrl down}\nSleep, 50\nSendEvent, {v down}\nSleep, 50\nSendEvent, {v up}\nSleep, 50\nSendEvent, {Ctrl up}\nSleep, 500\nSendEvent, {Enter down}\nSleep, 50\nSendEvent, {Enter up}\nSleep, 300\nExitApp`;
+    const command = `#NoTrayIcon\nSendMode, Input\nSetKeyDelay, 1, 1\nSetControlDelay, -1\nSetWinDelay, -1\nSendInput, {t down}\nSleep, 150\nSendInput, {t up}\nSleep, 250\nSendInput, {Ctrl down}\nSleep, 30\nSendInput, {v down}\nSleep, 30\nSendInput, {v up}\nSleep, 30\nSendInput, {Ctrl up}\nSleep, 250\nSendInput, {Enter down}\nSleep, 30\nSendInput, {Enter up}\nSleep, 100\nExitApp`;
     const child = spawn(AHK_EXE, ["/ErrorStdOut", "*"], { windowsHide: true });
     let output = "";
     child.stdout?.on("data", data => { output += data; });

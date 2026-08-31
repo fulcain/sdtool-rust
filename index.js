@@ -10,7 +10,8 @@ var inProgress = false;
 
 window.electronAPI.on("settings", (data) => {
   console.log('settings', data);
-  settings = data;
+  settings = data || {};
+  settings.menu_visibility = settings.menu_visibility || {};
   generateMenu();
   currentMenu = menu;
   populateMenu(currentMenu);
@@ -60,7 +61,7 @@ async function executeActions(item, actions) {
       if (result?.success) {
         Swal.fire({
           title: action.settingsImport === 'import' ? 'Settings imported' : 'Settings exported',
-          text: action.settingsImport === 'import' ? 'Restart SD Tool to apply the imported settings.' : 'Your settings were exported successfully.',
+          text: action.settingsImport === 'import' ? 'Restart sdtool to apply the imported settings.' : 'Your settings were exported successfully.',
           icon: 'success'
         });
       }
@@ -125,8 +126,12 @@ async function executeActions(item, actions) {
     }
 
     if (action.delay) {
-      console.log("delay", action.delay);
-      await new Promise((resolve) => setTimeout(resolve, action.delay));
+      const configuredDelay = Number(settings.command_delay_ms);
+      const delay = Number.isFinite(configuredDelay) && configuredDelay >= 0
+        ? configuredDelay
+        : 1500;
+      console.log("delay", delay);
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
 
     if (action.required) {
@@ -169,8 +174,18 @@ async function executeActions(item, actions) {
       if (result.isConfirmed) {
         await window.electronAPI.sendEvent("blur", null);
         console.log("setting input:", result.value);
-        // Sanitize user input before saving
-        settings[action.setting] = sanitizeString(result.value || '', 10000);
+        // Keep the delay numeric and within a practical range; other settings remain text.
+        if (action.setting === "command_delay_ms") {
+          const value = Number.parseInt(result.value, 10);
+          if (!Number.isFinite(value) || value < 0 || value > 30000) {
+            await Swal.fire("Invalid delay", "Enter a number from 0 to 30000 milliseconds.", "error");
+            markCompleted();
+            return;
+          }
+          settings[action.setting] = value;
+        } else {
+          settings[action.setting] = sanitizeString(result.value || '', 10000);
+        }
         refreshMenu();
         window.electronAPI.sendEvent("settings", settings, null);
         console.log("settings", settings);
@@ -631,6 +646,32 @@ async function executeActions(item, actions) {
         window.electronAPI.sendEvent("settings", settings, null);
         console.log("settings", settings);
       }
+    }
+
+    if (action.toggleMenu) {
+      const visibility = { ...(settings.menu_visibility || {}) };
+      const wasEnabled = visibility[action.toggleMenu] !== false;
+      visibility[action.toggleMenu] = !wasEnabled;
+      settings.menu_visibility = visibility;
+      window.electronAPI.sendEvent("settings", settings, null);
+
+      // Rebuild the menu but remain inside Settings > Main Menu Items.
+      generateMenu();
+      const settingsIndex = menu.findIndex((entry) => entry.name === "Settings");
+      const settingsMenu = settingsIndex >= 0 ? menu[settingsIndex].menu : [];
+      const visibilityIndex = settingsMenu.findIndex((entry) => entry.name === "Main Menu Items");
+      const visibilityMenu = visibilityIndex >= 0 ? settingsMenu[visibilityIndex].menu : [];
+      menuStack = [menu, settingsMenu];
+      indexStack = [settingsIndex, visibilityIndex];
+      currentMenu = visibilityMenu;
+      currentIndex = Math.max(0, Math.min(currentIndex, currentMenu.length - 1));
+      populateMenu(currentMenu);
+      highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+      window.electronAPI.sendEvent("message", {
+        type: "success",
+        message: `${action.toggleMenu} ${visibility[action.toggleMenu] ? "enabled" : "disabled"}`
+      });
+      console.log("menu visibility", settings.menu_visibility);
     }
 
     if (action.set) {

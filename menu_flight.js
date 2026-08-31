@@ -179,7 +179,7 @@ function menuFlight() {
           name: "Asecnding from Sandy",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, ascending to 600ft from Sandy Station, Helipad 1, 10-8 for calls` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, ascending to 600ft from Sandy Station, Helipad 1, Priority C` }
           ]
         },
@@ -188,7 +188,7 @@ function menuFlight() {
           name: "Descending to Sandy",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, descending to Sandy Station, Helipad 1` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, descending from 600ft to Sandy Station, Helipad 1` }
           ]
         },
@@ -197,7 +197,7 @@ function menuFlight() {
           name: "Asecnding from Paleto",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, ascending to 600ft from Paleto Station, Helipad 1, 10-8 for calls` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, ascending to 600ft from Paleto Station, Helipad 1, Priority C` }
           ]
         },
@@ -206,7 +206,7 @@ function menuFlight() {
           name: "Descending to Paleto",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, descending to Paleto Station, Helipad 1` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, descending from 600ft to Paleto Station, Helipad 1` }
           ]
         },
@@ -215,7 +215,7 @@ function menuFlight() {
           name: "Asecnding from Davis",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, ascending to 1500ft from Davis, Helipad 1, 10-8 for calls` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, ascending to 1500ft from Davis, Helipad 1, Priority C` }
           ]
         },
@@ -224,7 +224,7 @@ function menuFlight() {
           name: "Descending to Davis",
           actions: [
             { send: `/rlow ${settings.active_callsign} to dispatch, descending to Davis, Helipad 1` },
-            { delay: 900 },
+            { delay: 1500 },
             { send: `/atc ${settings.active_callsign} to TOWER, descending from 1500ft to Davis, Helipad 1` }
           ]
         },
@@ -250,7 +250,7 @@ function menuFlight() {
               name: "Pre engine start",
               actions: [
                 { send: "/melow fastens their harness, putting on their headset" },
-                { delay: 1500 },
+                { delay: 3500 },
                 { send: "/melow checks all doors are secured, tests the controls and ensures the collective is fully down" }
               ]
             },
@@ -259,7 +259,7 @@ function menuFlight() {
               name: "Post engine start",
               actions: [
                 { send: "/melow turns on the fuel pump and presses the ignition switch" },
-                { delay: 1500 },
+                { delay: 3500 },
                 { send: "/dolow Engine tempratures rising" }
               ]
             },
@@ -343,7 +343,7 @@ function menuFlight() {
               name: "Pre engine start",
               actions: [
                 { send: "/melow fastens their harness, putting on their headset" },
-                { delay: 1500 },
+                { delay: 3500 },
                 { send: "/melow checks all doors are secured, tests the controls and ensures the collective is fully down" }
               ]
             },
@@ -352,7 +352,7 @@ function menuFlight() {
               name: "Post engine start",
               actions: [
                 { send: "/melow turns on the fuel pump and presses the ignition switch" },
-                { delay: 1500 },
+                { delay: 3500 },
                 { send: "/dolow Engine tempratures rising" }
               ]
             },

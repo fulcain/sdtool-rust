@@ -1,4 +1,4 @@
-# SD Tool (LEOverlay)
+# sdtool (LEOverlay)
 
 **Version:** 2.0.2  
 **Author:** Xylum  
@@ -6,7 +6,7 @@
 
 ## Overview
 
-SD Tool (also known as LEOverlay) is an Electron-based desktop overlay application designed for law enforcement roleplay operations, specifically for the Los Santos County Sheriff's Department (LSSD). The application provides a keyboard-navigable menu system that automates various in-game commands and report generation tasks, streamlining gameplay activities such as traffic stops, impounds, citations, flight operations, and more.
+sdtool (also known as LEOverlay) is an Electron-based desktop overlay application designed for law enforcement roleplay operations, specifically for the Los Santos County Sheriff's Department (LSSD). The application provides a keyboard-navigable menu system that automates various in-game commands and report generation tasks, streamlining gameplay activities such as traffic stops, impounds, citations, flight operations, and more.
 
 ## Features
 
@@ -15,7 +15,7 @@ SD Tool (also known as LEOverlay) is an Electron-based desktop overlay applicati
 - **Impound Operations**: Create impound reports with vehicle information and location details
 - **Citation System**: Access a comprehensive database of traffic citations with fines and demerit information
 - **Flight Operations (ATC)**: Manage air traffic control operations with departure/arrival locations and headings
-- **SIB Database**: Store and manage SIB (Suspect Information Bulletin) traces
+- **DD Database**: Store and manage DD traces
 - **BLS Operations**: Basic Life Support operations menu
 - **Felony Stop Procedures**: Specialized menu for felony stop operations
 - **Mechanic Operations**: Menu for vehicle mechanic-related tasks
@@ -35,7 +35,7 @@ leoverlay/
 ├── menu.js                 # Main menu structure and generation logic
 ├── menu_felony_stop.js     # Felony stop menu definitions
 ├── menu_flight.js          # Flight/ATC operations menu
-├── menu_sib.js             # SIB (Suspect Information Bulletin) menu
+├── menu_sib.js             # DD menu
 ├── menu_bls.js             # Basic Life Support menu
 ├── menu_mechanic.js        # Mechanic operations menu
 ├── traffic_stop.js         # Traffic stop report generation
@@ -119,7 +119,7 @@ This command executes `electron main.js` and launches the application window.
 - `settings.json` - User settings and preferences
 - `keybinds.json` - Custom keyboard shortcuts
 - `window-position.json` - Window position and size
-- `sib.json` - SIB trace database
+- `sib.json` - DD trace database
 
 On Windows, these files are typically located at:
 ```
@@ -172,6 +172,12 @@ After running `npm run dist`, the installer will be located in:
 dist/
 └── SD Tool Setup X.X.X.exe  (where X.X.X is the version number)
 ```
+
+**Default Installation Directory:**
+- Per-user install (default): `%LOCALAPPDATA%\Programs\sdtool` (e.g. `C:\Users\<you>\AppData\Local\Programs\sdtool`)
+- All-users install (selected in the installer wizard): `C:\Program Files\sdtool`
+
+The application name is `sdtool`, so the install folder (`...\sdtool`), executable (`sdtool.exe`), and app shortcuts all use the `sdtool` name. The installer wizard still lets users change the directory during setup.
 
 ### Package Without Installer
 
@@ -281,7 +287,7 @@ The application uses `@nut-tree-fork/nut-js` to simulate keyboard input:
 - Types commands into the active application
 - Uses clipboard for faster text input (copy + paste)
 - Handles modifier key releases to prevent stuck keys
-- Sends keystrokes like F8 for in-game commands
+- Sends keystrokes like F1 for in-game commands
 
 ### Report Generation
 
@@ -312,7 +318,7 @@ Stored in userData directory. Contains:
 ### sib.json
 
 Stored in userData directory. Contains:
-- SIB traces array
+- DD traces array
 - Suspect information database
 
 ## Development Notes
