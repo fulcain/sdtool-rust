@@ -42,6 +42,28 @@
         text-overflow: ellipsis;
       }
 
+      /* Back button next to the breadcrumb: visible only inside a submenu. */
+      #back-button {
+        background: transparent;
+        color: #adb5bd;
+        border: 1px solid #495057;
+        border-radius: 6px;
+        width: 28px;
+        height: 24px;
+        line-height: 1;
+        padding: 0;
+        flex: 0 0 auto;
+      }
+
+      #back-button:hover:not(:disabled) {
+        color: white;
+        border-color: #adb5bd;
+      }
+
+      #back-button:disabled {
+        display: none;
+      }
+
       #table-menu td {
         color: white;
         border: none;
@@ -88,7 +110,13 @@
 
   <body>
     <h1 class="title">SD Tool v<span class="app-version">0.0.0</span></h1>
-    <div id="breadcrumb" aria-label="Current location">Home</div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button id="back-button" type="button" title="Back (same as the back hotkey)" aria-label="Go back one menu"
+        style="display: none;">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <div id="breadcrumb" aria-label="Current location" style="flex: 1 1 auto;">Home</div>
+    </div>
     <table class="table" id="table-menu">
       <tbody></tbody>
     </table>

@@ -975,6 +975,12 @@ function markFailed() {
 document.addEventListener("DOMContentLoaded", () => {
   populateMenu(currentMenu);
 
+  // Header back button: same behaviour as the back hotkey.
+  document.getElementById("back-button")?.addEventListener("click", () => {
+    goBack();
+    highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+  });
+
   window.electronAPI.handleKeyPress((event, key) => {
     const items = document.querySelectorAll("table tbody tr");
     switch (key) {
@@ -990,17 +996,24 @@ document.addEventListener("DOMContentLoaded", () => {
         activateCurrent(false);
         break;
       case "Back":
-        if (menuStack.length > 0) {
-          currentMenu = menuStack.pop();
-          currentIndex = indexStack.pop();
-
-          populateMenu(currentMenu);
-        }
+        goBack();
         break;
     }
     highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
   });
 });
+
+// Step one menu up, the same thing the back hotkey (default Ctrl+Shift+Left)
+// does. Shared by the hotkey handler and the on-screen back button. Does
+// nothing at the top level, where there is nothing to go back to.
+function goBack() {
+  if (menuStack.length > 0) {
+    currentMenu = menuStack.pop();
+    currentIndex = indexStack.pop();
+
+    populateMenu(currentMenu);
+  }
+}
 
 // Open the row at currentIndex: a row with a submenu is entered, an action row
 // is run. `fromMouse` marks an action that came from a click so the main
@@ -1126,6 +1139,18 @@ function populateMenu(menuItems) {
       handleRowClick(index);
     });
   });
+
+  updateBackButton();
+}
+
+// The back button in the header sits next to the breadcrumb and mirrors the
+// back hotkey: it is only clickable when a submenu is open.
+function updateBackButton() {
+  const button = document.getElementById("back-button");
+  if (!button) return;
+  const canGoBack = menuStack.length > 0;
+  button.style.display = canGoBack ? "" : "none";
+  button.disabled = !canGoBack;
 }
 
 
