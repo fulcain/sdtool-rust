@@ -138,10 +138,13 @@ function sanitizeObject(obj, maxLength = 10000) {
  */
 function validateKeybind(keybind) {
     if (typeof keybind !== 'string') return false;
-    // Allow format: Modifier+Key or just Key
-    // Valid modifiers: Ctrl, Alt, Shift
-    // Valid keys: letters, numbers, arrows, function keys, numpad keys
-    const keybindPattern = /^((Ctrl|Alt|Shift)\+)?([A-Za-z0-9]|Up|Down|Left|Right|F[1-9]|F1[0-2]|Num[0-9]|NumDiv|NumMult|NumSub|NumAdd|NumEnter)$/;
+    // Allow format: Modifier+Key or just Key. Modifiers may be combined
+    // (Ctrl+Shift+Space); valid keys are letters, numbers, arrows, function
+    // keys, numpad keys and the named keys the keybind dialog offers.
+    // Keep this in sync with validateKeybind in main.js.
+    const modifierCombos = ['', 'Ctrl+', 'Alt+', 'Shift+', 'Ctrl+Shift+', 'Ctrl+Alt+', 'Alt+Shift+', 'Ctrl+Alt+Shift+'];
+    const keyNames = '(?:[A-Za-z0-9]|Up|Down|Left|Right|F1[0-2]|F[1-9]|Num[0-9]|NumDiv|NumMult|NumSub|NumAdd|NumEnter|Space|Insert|Delete|Home|End|PageUp|PageDown|Backspace)';
+    const keybindPattern = new RegExp('^(?:' + modifierCombos.map(combo => combo.replace(/\+/g, '\\+')).join('|') + ')' + keyNames + '$');
     return keybindPattern.test(keybind) && keybind.length <= 50;
 }
 

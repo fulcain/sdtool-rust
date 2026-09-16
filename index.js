@@ -208,13 +208,10 @@ async function executeActions(item, actions) {
       if (currentValue) {
         const parts = currentValue.split("+");
         if (parts.length >= 2) {
-          // Extract the last part as the key (handles cases like "Ctrl+Shift+Up")
+          // Every leading part is a modifier and the last part is the key, so
+          // re-saving an existing keybind cannot silently drop Ctrl+Shift.
           currentKey = parts[parts.length - 1];
-          // Extract the first modifier (we only support one modifier in the UI)
-          const firstPart = parts[0];
-          if (firstPart === "Ctrl" || firstPart === "Alt" || firstPart === "Shift") {
-            currentModifier = firstPart;
-          }
+          currentModifier = parts.slice(0, -1).join("+");
         } else {
           currentKey = currentValue;
         }
@@ -248,10 +245,16 @@ async function executeActions(item, actions) {
       
       // Numpad operators
       keyOptions.push("NumDiv", "NumMult", "NumSub", "NumAdd", "NumEnter");
-      
+
+      // Named keys (Space is the focus hotkey's default; the rest cover the
+      // usual non-letter binds)
+      keyOptions.push("Space", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Backspace");
+
       // Build modifier dropdown HTML (escape HTML to prevent XSS)
       let modifierOptions = '<option value="">(blank)</option>';
-      const modifiers = ["Ctrl", "Alt", "Shift"];
+      const modifiers = ["Ctrl", "Alt", "Shift", "Ctrl+Shift", "Ctrl+Alt", "Alt+Shift", "Ctrl+Alt+Shift"];
+      // Keep an unusual saved combination (e.g. Shift+Ctrl) selectable.
+      if (currentModifier && !modifiers.includes(currentModifier)) modifiers.push(currentModifier);
       modifiers.forEach(mod => {
         const selected = currentModifier === mod ? "selected" : "";
         const escapedMod = escapeHtml(mod);
@@ -311,6 +314,7 @@ async function executeActions(item, actions) {
             'down': 'Navigate Down',
             'back': 'Go Back / Close Menu',
             'enter': 'Enter / Select',
+            'focus_app': 'Focus SD Tool',
             'copy_lp': 'Copy LP from Chat',
             'cruise_80': '/cruise 80',
             'cruise_120': '/cruise 120',
@@ -746,6 +750,13 @@ async function executeActions(item, actions) {
         settings.show_breadcrumb = settings.show_breadcrumb === false;
         updateBreadcrumb();
         refreshMenu();
+      } else if (action.toggleSetting === "refocus_tool_after_click") {
+        settings.refocus_tool_after_click = settings.refocus_tool_after_click === false;
+        refreshMenu();
+        window.electronAPI.sendEvent("message", {
+          type: "success",
+          message: `Focus Tool After Clicking ${settings.refocus_tool_after_click ? "enabled" : "disabled"}`
+        });
       }
       window.electronAPI.sendEvent("settings", settings, null);
     }
@@ -976,20 +987,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (currentIndex >= items.length) currentIndex = 0;
         break;
       case "Enter":
-        const selectedItem = currentMenu[currentIndex];
-        if (selectedItem.menu && selectedItem.menu.length > 0) {
-          menuStack.push(currentMenu);
-          indexStack.push(currentIndex);
-          currentMenu = selectedItem.menu;
-          currentIndex = 0; // Reset index for submenu
-          populateMenu(currentMenu);
-        } else if (
-          selectedItem.actions &&
-          selectedItem.actions.length > 0 &&
-          !inProgress
-        ) {
-          executeActions(selectedItem, selectedItem.actions);
-        }
+        activateCurrent(false);
         break;
       case "Back":
         if (menuStack.length > 0) {
@@ -1003,6 +1001,52 @@ document.addEventListener("DOMContentLoaded", () => {
     highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
   });
 });
+
+// Open the row at currentIndex: a row with a submenu is entered, an action row
+// is run. `fromMouse` marks an action that came from a click so the main
+// process knows to hand focus back to this window once the command is typed.
+function activateCurrent(fromMouse = false) {
+  const selectedItem = currentMenu[currentIndex];
+  if (!selectedItem) return;
+
+  if (selectedItem.menu && selectedItem.menu.length > 0) {
+    menuStack.push(currentMenu);
+    indexStack.push(currentIndex);
+    currentMenu = selectedItem.menu;
+    currentIndex = 0; // Reset index for submenu
+    populateMenu(currentMenu);
+    return;
+  }
+
+  if (
+    selectedItem.actions &&
+    selectedItem.actions.length > 0 &&
+    !inProgress
+  ) {
+    window.electronAPI.sendEvent("mouse-action", { fromMouse: !!fromMouse });
+    executeActions(selectedItem, selectedItem.actions);
+  }
+}
+
+// Windows reports both clicks of a double click, so a repeat of the same row
+// inside this window is ignored, otherwise a fast double click would open a
+// menu and then immediately run whatever landed under the cursor.
+const CLICK_DEBOUNCE_MS = 400;
+let lastClickIndex = -1;
+let lastClickTick = 0;
+
+function handleRowClick(index) {
+  const now = Date.now();
+  if (index === lastClickIndex && now - lastClickTick < CLICK_DEBOUNCE_MS) {
+    lastClickTick = now;
+    return;
+  }
+  lastClickIndex = index;
+  lastClickTick = now;
+  currentIndex = index;
+  highlightCurrent(document.querySelectorAll("table tbody tr"), index);
+  activateCurrent(true);
+}
 
 function updateBreadcrumb() {
   const breadcrumb = document.getElementById("breadcrumb");
@@ -1064,6 +1108,23 @@ function populateMenu(menuItems) {
     if (index === 0) {
       highlightCurrent(document.querySelectorAll("table tbody tr"), 0);
     }
+
+    // Mouse support: one left click selects the row and opens / runs it, exactly
+    // like the select hotkey. Hovering marks the row that would be clicked.
+    row.style.cursor = "pointer";
+    row.addEventListener("mouseenter", () => {
+      if (index !== currentIndex) row.classList.add("hovered");
+    });
+    row.addEventListener("mouseleave", () => {
+      row.classList.remove("hovered");
+    });
+    row.addEventListener("click", (event) => {
+      // highlightCurrent scrolls by clicking the row's anchor; ignore those
+      // synthetic clicks so they cannot open the row again.
+      if (event.isTrusted === false) return;
+      event.preventDefault();
+      handleRowClick(index);
+    });
   });
 }
 

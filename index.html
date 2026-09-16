@@ -73,6 +73,16 @@
       .selected {
         background-color: rgba(34, 102, 45) !important;
       }
+
+      /* The menu is clickable as well as hotkey driven: rows show a pointer and
+         mark themselves while the mouse is over them. */
+      #table-menu tbody tr {
+        cursor: pointer;
+      }
+
+      #table-menu tbody tr.hovered {
+        background-color: rgba(255, 255, 255, 0.08) !important;
+      }
     </style>
   </head>
 

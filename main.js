@@ -8,6 +8,7 @@ const { exec } = require('child_process');
 const os = require("os");
 const { spawn } = require("child_process");
 const nativeInput = require('./native-input.js');
+const windowFocus = require('./window-focus.js');
 
 let mainWindow = null;
 
@@ -58,7 +59,12 @@ function sanitizeObject(obj, maxLength = 10000) {
 
 function validateKeybind(keybind) {
   if (typeof keybind !== 'string') return false;
-  const keybindPattern = /^((Ctrl|Alt|Shift)\+)?([A-Za-z0-9]|Up|Down|Left|Right|F[1-9]|F1[0-2]|Num[0-9]|NumDiv|NumMult|NumSub|NumAdd|NumEnter)$/;
+  // Allow format: Modifier+Key or just Key, where modifiers may be combined
+  // (Ctrl+Shift+Space) and the key may be a letter, number, arrow, function,
+  // numpad or named key. Keep this in sync with validateKeybind in utilities.js.
+  const modifierCombos = ['', 'Ctrl+', 'Alt+', 'Shift+', 'Ctrl+Shift+', 'Ctrl+Alt+', 'Alt+Shift+', 'Ctrl+Alt+Shift+'];
+  const keyNames = '(?:[A-Za-z0-9]|Up|Down|Left|Right|F1[0-2]|F[1-9]|Num[0-9]|NumDiv|NumMult|NumSub|NumAdd|NumEnter|Space|Insert|Delete|Home|End|PageUp|PageDown|Backspace)';
+  const keybindPattern = new RegExp('^(?:' + modifierCombos.map(combo => combo.replace(/\+/g, '\\+')).join('|') + ')' + keyNames + '$');
   return keybindPattern.test(keybind) && keybind.length <= 50;
 }
 
@@ -110,7 +116,7 @@ function createWindow() {
 
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
   if (!fs.existsSync(settingsPath)) {
-    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
+    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","game_window": "FiveM","refocus_tool_after_click": true,"traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
   }
 
   console.log('userData: ', app.getPath('userData'));
@@ -122,7 +128,7 @@ function createWindow() {
 
   const keybindsPath = path.join(app.getPath('userData'), "keybinds.json");
   if (!fs.existsSync(keybindsPath)) {
-    fs.writeFileSync(keybindsPath, '{"up": "Ctrl+Shift+Up","down": "Ctrl+Shift+Down","back": "Ctrl+Shift+Left","enter": "Ctrl+Shift+Right", "cruise_80": "Ctrl+NumDiv", "cruise_145": "Alt+NumDiv", "cruise_120": "Shift+NumDiv", "gate": "Ctrl+NumSub", "setcall": "Alt+NumSub", "delcruiser": "Shift+NumSub", "paytoll": "Ctrl+NumAdd", "take_stinger": "Ctrl+NumMult", "copy_lp": "Ctrl+Num1"}');
+    fs.writeFileSync(keybindsPath, '{"up": "Ctrl+Shift+Up","down": "Ctrl+Shift+Down","back": "Ctrl+Shift+Left","enter": "Ctrl+Shift+Right", "focus_app": "Ctrl+Shift+Space", "cruise_80": "Ctrl+NumDiv", "cruise_145": "Alt+NumDiv", "cruise_120": "Shift+NumDiv", "gate": "Ctrl+NumSub", "setcall": "Alt+NumSub", "delcruiser": "Shift+NumSub", "paytoll": "Ctrl+NumAdd", "take_stinger": "Ctrl+NumMult", "copy_lp": "Ctrl+Num1"}');
   }
 
   const sibPath = path.join(app.getPath('userData'), "sib.json");
@@ -158,6 +164,10 @@ function createWindow() {
         bindKey(win, keybinds.down ?? null, 'Ctrl+Shift+Down', 'handleKeyPress', 'Down');
         bindKey(win, keybinds.back ?? null, 'Ctrl+Shift+Left', 'handleKeyPress', 'Back');
         bindKey(win, keybinds.enter ?? null, 'Ctrl+Shift+Right', 'handleKeyPress', 'Enter');
+
+        // Focus hotkey: pull this window in front of the game, or send focus
+        // back to the game when the window already has it.
+        bindKey(win, keybinds.focus_app ?? null, 'Ctrl+Shift+Space', 'focusToggle', null);
 
         // Built-in optional keybinds
         if (keybinds.cruise_80) bindKey(win, keybinds.cruise_80, null, 'sendFast', '/cruise 80');
@@ -353,6 +363,12 @@ function createWindow() {
     if (win) win.focus();
   });
 
+  // Tells the main process that the action being run came from a click, so the
+  // command is aimed at the game and focus returns here afterwards.
+  ipcMain.on("mouse-action", (_event, data) => {
+    setMouseAction(data?.fromMouse === true);
+  });
+
   ipcMain.on("blur", (event, data) => {
     if (win) win.blur();
   });
@@ -360,12 +376,18 @@ function createWindow() {
   ipcMain.on("send-key", (event, data) => {
     // Send the key via native scancode input so it registers in FiveM.
     if (data === 'F1') {
-      try { nativeInput.tapKey(data); } catch (error) { console.error("Failed to send key:", error); }
+      void (async () => {
+        await ensureGameFocus();
+        nativeInput.tapKey(data);
+      })().catch(error => console.error("Failed to send key:", error));
     }
   });
 
   ipcMain.on("send-string", (event, data) => {
-    void typeString(data).catch(error => console.error("Failed to type string:", error));
+    void (async () => {
+      await ensureGameFocus();
+      await typeString(data);
+    })().catch(error => console.error("Failed to type string:", error));
   });
 
   ipcMain.on("send", (event, data) => {
@@ -432,6 +454,8 @@ function bindKey(win, key, defaultKey, func, param) {
       globalShortcut.register(key, () => win.webContents.send("key-press", param));
     if (func == 'send')
       globalShortcut.register(key, () => { send(param); });
+    if (func == 'focusToggle')
+      globalShortcut.register(key, () => { void toggleAppFocus(); });
 
     console.log(`Bound ${key}`);
   } catch (e) {
@@ -443,6 +467,8 @@ function bindKey(win, key, defaultKey, func, param) {
       globalShortcut.register(defaultKey, () => win.webContents.send("key-press", param));
     if (func == 'send')
       globalShortcut.register(defaultKey, () => { send(param); });
+    if (func == 'focusToggle')
+      globalShortcut.register(defaultKey, () => { void toggleAppFocus(); });
   }
 }
 
@@ -462,6 +488,11 @@ async function nativePaste(sanitized, fast = false) {
   // Timings confirmed to work reliably with FiveM (separate key events).
   const chatOpen = 60;
   const preEnter = 70;
+
+  // 0) The overlay can own focus while a command runs (a menu row was clicked).
+  //    Hand the keyboard to the game first, or every key below lands in the
+  //    SD Tool window instead of FiveM chat.
+  await ensureGameFocus();
 
   // 1) Release any stuck modifiers (Alt/Ctrl etc. from the hotkey combo).
   nativeInput.releaseModifiers();
@@ -510,6 +541,9 @@ function sendFast(data) {
   const sanitized = sanitizeString(data, 10000);
   if (!sanitized || fastBusy) return;
   fastBusy = true;
+  // A hotkey press means the user is driving from the keyboard, so any click
+  // that never produced a command must not bring focus back later.
+  clearMouseAction();
   nativePaste(sanitized, true)
     .catch(error => console.error("Failed to send command:", error))
     .finally(() => {
@@ -519,10 +553,19 @@ function sendFast(data) {
 
 function send(data) {
   const sanitized = sanitizeString(data, 10000);
+  // A clicked row means this window owns focus: the command goes to the game
+  // first, then focus comes back here so the user can keep clicking.
+  const fromMouse = pendingMouseAction;
   sendQueue = sendQueue
     .catch(() => {})
     .then(() => (sanitized ? nativePaste(sanitized) : Promise.resolve()))
-    .catch(error => console.error("Failed to send command:", error));
+    .catch(error => console.error("Failed to send command:", error))
+    .finally(() => {
+      if (fromMouse) {
+        clearMouseAction();
+        refocusToolWindow();
+      }
+    });
   return sendQueue;
 }
 
@@ -661,4 +704,123 @@ function loadWindowState() {
     return state;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+//  Window focus
+//  The overlay is clickable, so it can be the foreground window while a command
+//  runs. Every keystroke still has to land in FiveM: focus is handed to the
+//  game before typing and (for mouse-driven actions) handed back afterwards.
+// ---------------------------------------------------------------------------
+
+// Settings live in the renderer, so the two values the main process needs are
+// read straight from disk when they are used.
+function readSettingsFile() {
+  try {
+    const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+    if (!fs.existsSync(settingsPath)) return {};
+    return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  } catch (error) {
+    console.error('Failed to read settings for window focus:', error);
+    return {};
+  }
+}
+
+function gameWindowSpec() {
+  const value = readSettingsFile().game_window;
+  return typeof value === 'string' && value.trim() ? value.trim() : 'FiveM';
+}
+
+function refocusToolAfterClick() {
+  return readSettingsFile().refocus_tool_after_click !== false;
+}
+
+// Set by the renderer when the action being run came from a mouse click.
+let pendingMouseAction = false;
+let pendingMouseActionTimer = null;
+
+function setMouseAction(fromMouse) {
+  pendingMouseAction = fromMouse === true;
+  if (pendingMouseActionTimer) clearTimeout(pendingMouseActionTimer);
+  pendingMouseActionTimer = null;
+  if (pendingMouseAction) {
+    // Never leave a stale click marked as mouse-driven: if the action never
+    // reaches a send, the next hotkey press must behave normally.
+    pendingMouseActionTimer = setTimeout(() => { pendingMouseAction = false; }, 15000);
+  }
+}
+
+function clearMouseAction() {
+  pendingMouseAction = false;
+  if (pendingMouseActionTimer) clearTimeout(pendingMouseActionTimer);
+  pendingMouseActionTimer = null;
+}
+
+function toolIsFocused() {
+  return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused();
+}
+
+function focusTool() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  mainWindow.show();
+  mainWindow.focus();
+  if (mainWindow.isAlwaysOnTop()) mainWindow.moveTop();
+  if (!mainWindow.isFocused() && process.platform === 'win32') {
+    // Electron's focus() can be ignored while a fullscreen game holds the
+    // foreground, so fall back to the same Win32 path used for the game.
+    const hwnd = toolWindowHandle();
+    if (hwnd) void windowFocus.focusWindow(hwnd);
+  }
+  return mainWindow.isFocused();
+}
+
+// The overlay's own window handle, for the native focus fallback above.
+function toolWindowHandle() {
+  if (!mainWindow || mainWindow.isDestroyed()) return 0;
+  try {
+    const handle = mainWindow.getNativeWindowHandle();
+    return handle.length >= 8 ? Number(handle.readBigUInt64LE(0)) : handle.readUInt32LE(0);
+  } catch (error) {
+    console.error('Failed to read the window handle:', error);
+    return 0;
+  }
+}
+
+// Aim keystrokes at the game when the overlay owns focus. Returns true when
+// focus was handed over; false simply means nothing had to change (or no game
+// window was found), and the caller carries on either way.
+async function ensureGameFocus() {
+  if (process.platform !== 'win32' || !toolIsFocused()) return false;
+  const spec = gameWindowSpec();
+  const hwnd = windowFocus.findWindow(spec);
+  if (!hwnd) {
+    console.error(`window-focus: no window matches "${spec}" (check Settings > Game Window)`);
+    return false;
+  }
+  const focused = await windowFocus.focusWindow(hwnd);
+  if (focused) await sleep(80);
+  else console.error(`window-focus: Windows refused to focus "${spec}"`);
+  return focused;
+}
+
+// Come back to the overlay after a mouse-driven command, but only while the game
+// still owns the foreground (the user may have switched somewhere else).
+function refocusToolWindow() {
+  if (!refocusToolAfterClick()) return;
+  const game = windowFocus.findWindow(gameWindowSpec());
+  if (game && !windowFocus.isForeground(game)) return;
+  if (!toolIsFocused()) focusTool();
+}
+
+// Focus hotkey: pull the overlay in front of FiveM from anywhere, or send focus
+// straight back to the game when the overlay already has it.
+async function toggleAppFocus() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!toolIsFocused()) {
+    focusTool();
+    return;
+  }
+  const hwnd = windowFocus.findWindow(gameWindowSpec());
+  if (hwnd && await windowFocus.focusWindow(hwnd)) return;
+  mainWindow.minimize();
 }

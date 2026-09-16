@@ -1473,6 +1473,12 @@ function generateMenu() {
       name: "Hotkeys",
       menu: [
         {
+          icon: '<i class="fa-solid fa-crosshairs"></i>',
+          name: 'Focus SD Tool',
+          description: (keybinds.focus_app || 'Ctrl+Shift+Space') + ': in front of the game, or back to it',
+          actions: [{ keybind: "focus_app" }],
+        },
+        {
           icon: '<i class="fa-solid fa-arrow-up"></i>',
           name: 'Navigate Up',
           description: keybinds.up || '',
@@ -1820,6 +1826,18 @@ function generateMenu() {
           name: "Always on Top",
           description: settings.always_on_top === false ? "OFF" : "ON",
           actions: [{ toggleSetting: "always_on_top" }],
+        },
+        {
+          icon: '<i class="fa-solid fa-gamepad"></i>',
+          name: "Game Window",
+          description: (settings.game_window || "FiveM") + ": commands are typed here",
+          actions: [{ setting: "game_window" }],
+        },
+        {
+          icon: '<i class="fa-solid fa-crosshairs"></i>',
+          name: "Focus Tool After Clicking",
+          description: settings.refocus_tool_after_click === false ? "OFF: stay in the game" : "ON: come back to the tool",
+          actions: [{ toggleSetting: "refocus_tool_after_click" }],
         },
         {
           icon: '<i class="fa-solid fa-stopwatch"></i>',

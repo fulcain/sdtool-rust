@@ -1,6 +1,6 @@
 {
   "name": "sdtool",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "sdtool overlay",
   "main": "main.js",
   "author": "Xylum",
@@ -29,8 +29,7 @@
     "files": [
       "**/*",
       "!dist{,/**/*}",
-      "!*.log",
-      "!autohotkey{,/**/*}"
+      "!*.log"
     ],
     "win": {
       "target": [

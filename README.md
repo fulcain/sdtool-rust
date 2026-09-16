@@ -1,6 +1,6 @@
 # sdtool (LEOverlay)
 
-**Version:** 2.0.2  
+**Version:** 2.1.1  
 **Author:** Xylum  
 **License:** MIT
 
@@ -11,6 +11,9 @@ sdtool (also known as LEOverlay) is an Electron-based desktop overlay applicatio
 ## Features
 
 - **Keyboard Navigation**: Navigate menus using global keyboard shortcuts (default: Ctrl+Shift+Arrow keys)
+- **Mouse Support**: Left click any menu row to select it and open or run it, exactly like the select hotkey. A double click only fires once, and rows highlight while hovered
+- **Focus Hotkey**: `Ctrl+Shift+Space` by default, pulls the overlay in front of FiveM from anywhere and sends focus straight back to the game when pressed again. Remappable under **Hotkeys > Focus SD Tool**
+- **Commands Always Reach the Game**: Commands are typed into the game window (**Game Window** setting, default `FiveM`) even when the overlay is the active window, and mouse-driven actions hand focus back to the overlay afterwards (**Focus Tool After Clicking** setting)
 - **Traffic Stop Management**: Generate formatted traffic stop reports with citations, demerits, and vehicle details
 - **Impound Operations**: Create impound reports with vehicle information and location details
 - **Citation System**: Access a comprehensive database of traffic citations with fines and demerit information
@@ -30,6 +33,8 @@ sdtool (also known as LEOverlay) is an Electron-based desktop overlay applicatio
 leoverlay/
 ├── main.js                 # Electron main process - window management, IPC handlers, keyboard automation
 ├── preload.js              # Context bridge for secure IPC communication
+├── native-input.js         # Native Windows scan-code keyboard input (SendInput)
+├── window-focus.js         # Win32 helpers to find and focus the game / overlay windows
 ├── index.html              # Main application UI
 ├── index.js                # Renderer process logic - menu navigation, settings handling
 ├── menu.js                 # Main menu structure and generation logic
@@ -133,6 +138,18 @@ On Windows, these files are typically located at:
 - `Ctrl+Shift+Down` - Navigate menu down
 - `Ctrl+Shift+Left` - Navigate back/go to previous menu
 - `Ctrl+Shift+Right` - Select/enter menu item
+- `Ctrl+Shift+Space` - Focus the SD Tool window (press again to hand focus back to FiveM)
+
+All of these can be changed under **Hotkeys** in the app, which also offers Space, Insert,
+Delete, Home, End, PageUp, PageDown and Backspace as keys, and keeps every modifier of a
+combination (so re-saving `Ctrl+Shift+Up` no longer drops the Shift).
+
+**Mouse:**
+- Left click a row to select it and open or run it, the same as pressing the select hotkey.
+- A double click only fires the row once, so a fast double click can never open a menu and
+  then immediately run whatever lands under the cursor.
+- Clicking a command row types it into FiveM and then brings the overlay back to the front
+  (turn this off with **Settings > Focus Tool After Clicking**).
 
 **Additional Keybinds (configurable):**
 - `Ctrl+NumDiv` - Cruise control 80
