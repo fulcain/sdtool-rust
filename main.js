@@ -757,14 +757,17 @@ function pronounForms() {
   return { subject, object, possessive };
 }
 
+// Only explicit placeholders are rewritten, so lines where "them" refers to
+// things (barriers, gloves, keys, ...) keep their wording. Roleplay lines that
+// talk about the user write {they}, {them}, {their} or {theirs} instead.
 function applyPronouns(text) {
   if (typeof text !== 'string' || !text) return text;
   const { subject, object, possessive } = pronounForms();
   return text
-    .replace(/\btheirs\b/gi, possessive)
-    .replace(/\btheir\b/gi, possessive)
-    .replace(/\bthem\b/gi, object)
-    .replace(/\bthey\b/gi, subject);
+    .replace(/\{theirs\}/gi, possessive)
+    .replace(/\{their\}/gi, possessive)
+    .replace(/\{them\}/gi, object)
+    .replace(/\{they\}/gi, subject);
 }
 
 // The tool always comes back to the front after a mouse-driven command so the

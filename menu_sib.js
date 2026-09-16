@@ -307,7 +307,7 @@ function menuSib() {
       icon: '<i class="fa-solid fa-play"></i>',
       name: 'Civilian Clothes RP',
       actions: [
-        { send: `/melow detaches their bodycam, changes into their civilian clothes, then reattaches their bodycam` },
+        { send: `/melow detaches {their} bodycam, changes into {their} civilian clothes, then reattaches {their} bodycam` },
         { delay: 3000 },
         { send: `/time` },
         { delay: 3000 },
@@ -432,14 +432,14 @@ function menuSib() {
           icon: '5',
           name: 'Apply the lifting tape',
           actions: [
-            { send: `/melow applies the lifting tape on what looks to be a print, smoothing it over with their finger` }
+            { send: `/melow applies the lifting tape on what looks to be a print, smoothing it over with {their} finger` }
           ]
         },
         {
           icon: '6',
           name: 'Lift the print',
           actions: [
-            { send: `/melow lifts the tape from the print, transferring it to the lift card, smoothing it over with their finger` }
+            { send: `/melow lifts the tape from the print, transferring it to the lift card, smoothing it over with {their} finger` }
           ]
         },
         {

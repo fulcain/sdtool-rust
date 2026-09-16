@@ -645,11 +645,11 @@ function generateMenu() {
           name: "Off Duty Civilian Clothes",
           actions: [
             {
-              send: "/melow turns off their body cam and takes it off, placing it back on the charging dock",
+              send: "/melow turns off {their} body cam and takes it off, placing it back on the charging dock",
             },
             { delay: 4500 },
             {
-              send: "/melow takes off their uniform and changes back into their civilian clothing",
+              send: "/melow takes off {their} uniform and changes back into {their} civilian clothing",
             },
           ],
         },
@@ -796,7 +796,7 @@ function generateMenu() {
               name: "Attempt to cuff",
               actions: [
                 {
-                  send: `/melow grabs a pair of cuffs from their belt and attempts to put them around your wrists`,
+                  send: `/melow grabs a pair of cuffs from {their} belt and attempts to put them around your wrists`,
                 },
               ],
             },

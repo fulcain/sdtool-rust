@@ -249,7 +249,7 @@ function menuFlight() {
               icon: '2',
               name: "Pre engine start",
               actions: [
-                { send: "/melow fastens their harness, putting on their headset" },
+                { send: "/melow fastens {their} harness, putting on {their} headset" },
                 { delay: 3500 },
                 { send: "/melow checks all doors are secured, tests the controls and ensures the collective is fully down" }
               ]
@@ -342,7 +342,7 @@ function menuFlight() {
               icon: '2',
               name: "Pre engine start",
               actions: [
-                { send: "/melow fastens their harness, putting on their headset" },
+                { send: "/melow fastens {their} harness, putting on {their} headset" },
                 { delay: 3500 },
                 { send: "/melow checks all doors are secured, tests the controls and ensures the collective is fully down" }
               ]
