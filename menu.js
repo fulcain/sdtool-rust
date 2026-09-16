@@ -1834,12 +1834,6 @@ function generateMenu() {
           actions: [{ toggleSetting: "always_on_top" }],
         },
         {
-          icon: '<i class="fa-solid fa-crosshairs"></i>',
-          name: "Focus Tool After Clicking",
-          description: settings.refocus_tool_after_click === false ? "OFF: stay in the game" : "ON: come back to the tool",
-          actions: [{ toggleSetting: "refocus_tool_after_click" }],
-        },
-        {
           icon: '<i class="fa-solid fa-stopwatch"></i>',
           name: "Command Delay (milliseconds)",
           description: `${settings.command_delay_ms ?? 1500} ms`,

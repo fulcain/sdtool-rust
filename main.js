@@ -116,7 +116,7 @@ function createWindow() {
 
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
   if (!fs.existsSync(settingsPath)) {
-    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","refocus_tool_after_click": true,"pronoun": "they","traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
+    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","pronoun": "they","traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
   }
 
   console.log('userData: ', app.getPath('userData'));
@@ -767,8 +767,10 @@ function applyPronouns(text) {
     .replace(/\bthey\b/gi, subject);
 }
 
+// The tool always comes back to the front after a mouse-driven command so the
+// user can keep clicking through the menu; this is not configurable.
 function refocusToolAfterClick() {
-  return readSettingsFile().refocus_tool_after_click !== false;
+  return true;
 }
 
 // Set by the renderer when the action being run came from a mouse click.

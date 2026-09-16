@@ -14,7 +14,7 @@ sdtool (also known as LEOverlay) is an Electron-based desktop overlay applicatio
 - **Mouse Support**: Left click any menu row to select it and open or run it, exactly like the select hotkey. A double click only fires once, and rows highlight while hovered
 - **Focus Hotkey**: `Ctrl+Shift+Space` by default, pulls the overlay in front of FiveM from anywhere and sends focus straight back to the game when pressed again. Remappable under **Hotkeys > Focus SD Tool**
 - **Pronoun Setting**: Set your pronoun under **Settings > Pronoun** (`she`, `he`, `xe/xem/xyr`, ...) and every roleplay command that says "they", "them" or "their" uses your pronoun instead
-- **Commands Always Reach the Game**: Commands are always typed into the FiveM window, even when the overlay is the active window, and mouse-driven actions hand focus back to the overlay afterwards (**Focus Tool After Clicking** setting)
+- **Commands Always Reach the Game**: Commands are always typed into the FiveM window, even when the overlay is the active window, and mouse-driven actions always hand focus back to the overlay afterwards so you can keep clicking
 - **Traffic Stop Management**: Generate formatted traffic stop reports with citations, demerits, and vehicle details
 - **Impound Operations**: Create impound reports with vehicle information and location details
 - **Citation System**: Access a comprehensive database of traffic citations with fines and demerit information
@@ -149,8 +149,8 @@ combination (so re-saving `Ctrl+Shift+Up` no longer drops the Shift).
 - Left click a row to select it and open or run it, the same as pressing the select hotkey.
 - A double click only fires the row once, so a fast double click can never open a menu and
   then immediately run whatever lands under the cursor.
-- Clicking a command row types it into FiveM and then brings the overlay back to the front
-  (turn this off with **Settings > Focus Tool After Clicking**).
+- Clicking a command row types it into FiveM and then brings the overlay back to the front,
+  so you can keep clicking.
 
 **Additional Keybinds (configurable):**
 - `Ctrl+NumDiv` - Cruise control 80

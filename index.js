@@ -750,13 +750,6 @@ async function executeActions(item, actions) {
         settings.show_breadcrumb = settings.show_breadcrumb === false;
         updateBreadcrumb();
         refreshMenu();
-      } else if (action.toggleSetting === "refocus_tool_after_click") {
-        settings.refocus_tool_after_click = settings.refocus_tool_after_click === false;
-        refreshMenu();
-        window.electronAPI.sendEvent("message", {
-          type: "success",
-          message: `Focus Tool After Clicking ${settings.refocus_tool_after_click ? "enabled" : "disabled"}`
-        });
       }
       window.electronAPI.sendEvent("settings", settings, null);
     }
