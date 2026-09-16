@@ -1824,7 +1824,7 @@ function generateMenu() {
         {
           icon: '<i class="fa-solid fa-venus-mars"></i>',
           name: "Pronoun",
-          description: (settings.pronoun || "they") + ' - replaces "they" in roleplay commands',
+          description: settings.pronoun || "they",
           actions: [{ setting: "pronoun" }],
         },
         {
