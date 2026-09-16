@@ -78,51 +78,8 @@ async function executeActions(item, actions) {
     }
 
     if (action.send) {
-      const isTrace = String(action.send).trim().startsWith("/trace ");
-      if (isTrace) {
-        const cooldownSeconds = Number(settings.trace_cooldown_seconds) || 20;
-        const lastTime = settings.last_trace_time || 0;
-        const elapsed = (Date.now() - lastTime) / 1000;
-        if (elapsed < cooldownSeconds) {
-          const endTime = lastTime + cooldownSeconds * 1000;
-          const updateFooter = () => {
-            const remaining = Math.ceil((endTime - Date.now()) / 1000);
-            if (remaining <= 0) {
-              inProgress = false;
-              $("#footer")
-                .removeClass("bg-warning")
-                .addClass("bg-success")
-                .html("Ready")
-                .delay(750)
-                .queue(function (next) {
-                  $(this).fadeOut();
-                  next();
-                });
-              return true;
-            }
-            $("#footer")
-              .removeClass("bg-success, bg-danger")
-              .addClass("bg-warning")
-              .html("Trace cooldown: " + remaining + "s")
-              .show();
-            return false;
-          };
-          $("#footer").stop(true, true);
-          updateFooter();
-          const intervalId = setInterval(() => {
-            if (updateFooter()) {
-              clearInterval(intervalId);
-            }
-          }, 1000);
-          return;
-        }
-      }
       console.log("send", action.send);
       await window.electronAPI.sendEvent("send", action.send);
-      if (isTrace) {
-        settings.last_trace_time = Date.now();
-        window.electronAPI.sendEvent("settings", settings, null);
-      }
     }
 
     if (action.delay) {

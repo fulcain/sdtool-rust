@@ -1,5 +1,6 @@
 # 2.1.1 Changelog
 
+- Removed the 20 second trace cooldown. Traces can now be run back to back.
 - Added a Pronoun setting. Set it under Settings > Pronoun (she, he, xe/xem/xyr, ...) and every roleplay command that says "they", "them" or "their" uses your pronoun instead.
 - Added a back button next to the breadcrumb. It goes back one menu level, the same as the back hotkey, and only shows inside a submenu.
 - The menu can now be driven with the mouse: a left click on a row selects it and opens or runs it, exactly like the select hotkey. Double clicks only fire once.

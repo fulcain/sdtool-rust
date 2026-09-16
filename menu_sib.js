@@ -26,15 +26,6 @@ function menuTrace(quick) {
     ]
   });
 
-  menu.push({
-    icon: '<i class="fa-solid fa-clock"></i>',
-    name: 'Trace cooldown (seconds)',
-    description: 'Seconds between traces (default: 20)',
-    actions: [
-      { setting: 'trace_cooldown_seconds' }
-    ]
-  });
-
   // Loop through settings.trace_import and add to list
   // The format is name,number,name,number and name may have spoaces
   if (settings.trace_import) {
