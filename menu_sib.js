@@ -307,7 +307,7 @@ function menuSib() {
       icon: '<i class="fa-solid fa-play"></i>',
       name: 'Civilian Clothes RP',
       actions: [
-        { send: `/melow detaches thier bodycam, changes into their civilian clothes, then reattaches their bodycam` },
+        { send: `/melow detaches their bodycam, changes into their civilian clothes, then reattaches their bodycam` },
         { delay: 3000 },
         { send: `/time` },
         { delay: 3000 },

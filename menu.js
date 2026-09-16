@@ -1822,6 +1822,12 @@ function generateMenu() {
           actions: [{ setting: "sib" }],
         },
         {
+          icon: '<i class="fa-solid fa-venus-mars"></i>',
+          name: "Pronoun",
+          description: (settings.pronoun || "they") + ' - replaces "they" in roleplay commands',
+          actions: [{ setting: "pronoun" }],
+        },
+        {
           icon: '<i class="fa-solid fa-thumbtack"></i>',
           name: "Always on Top",
           description: settings.always_on_top === false ? "OFF" : "ON",

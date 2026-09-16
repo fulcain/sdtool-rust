@@ -13,6 +13,7 @@ sdtool (also known as LEOverlay) is an Electron-based desktop overlay applicatio
 - **Keyboard Navigation**: Navigate menus using global keyboard shortcuts (default: Ctrl+Shift+Arrow keys)
 - **Mouse Support**: Left click any menu row to select it and open or run it, exactly like the select hotkey. A double click only fires once, and rows highlight while hovered
 - **Focus Hotkey**: `Ctrl+Shift+Space` by default, pulls the overlay in front of FiveM from anywhere and sends focus straight back to the game when pressed again. Remappable under **Hotkeys > Focus SD Tool**
+- **Pronoun Setting**: Set your pronoun under **Settings > Pronoun** (`she`, `he`, `xe/xem/xyr`, ...) and every roleplay command that says "they", "them" or "their" uses your pronoun instead
 - **Commands Always Reach the Game**: Commands are typed into the game window (**Game Window** setting, default `FiveM`) even when the overlay is the active window, and mouse-driven actions hand focus back to the overlay afterwards (**Focus Tool After Clicking** setting)
 - **Traffic Stop Management**: Generate formatted traffic stop reports with citations, demerits, and vehicle details
 - **Impound Operations**: Create impound reports with vehicle information and location details

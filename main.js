@@ -116,7 +116,7 @@ function createWindow() {
 
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
   if (!fs.existsSync(settingsPath)) {
-    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","game_window": "FiveM","refocus_tool_after_click": true,"traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
+    fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","game_window": "FiveM","refocus_tool_after_click": true,"pronoun": "they","traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
   }
 
   console.log('userData: ', app.getPath('userData'));
@@ -386,7 +386,7 @@ function createWindow() {
   ipcMain.on("send-string", (event, data) => {
     void (async () => {
       await ensureGameFocus();
-      await typeString(data);
+      await typeString(applyPronouns(data));
     })().catch(error => console.error("Failed to type string:", error));
   });
 
@@ -538,7 +538,7 @@ async function nativePaste(sanitized, fast = false) {
 // between the hotkey callback and nativePaste and could stall subsequent presses).
 let fastBusy = false;
 function sendFast(data) {
-  const sanitized = sanitizeString(data, 10000);
+  const sanitized = sanitizeString(applyPronouns(data), 10000);
   if (!sanitized || fastBusy) return;
   fastBusy = true;
   // A hotkey press means the user is driving from the keyboard, so any click
@@ -552,7 +552,7 @@ function sendFast(data) {
 }
 
 function send(data) {
-  const sanitized = sanitizeString(data, 10000);
+  const sanitized = sanitizeString(applyPronouns(data), 10000);
   // A clicked row means this window owns focus: the command goes to the game
   // first, then focus comes back here so the user can keep clicking.
   const fromMouse = pendingMouseAction;
@@ -729,6 +729,41 @@ function readSettingsFile() {
 function gameWindowSpec() {
   const value = readSettingsFile().game_window;
   return typeof value === 'string' && value.trim() ? value.trim() : 'FiveM';
+}
+
+// Word boundaries so "their" never matches inside "theysomething". The
+// setting may be a single subject pronoun ("she"), a subject/object pair
+// ("he/him"), or all three forms ("xe/xem/xyr") for neopronouns.
+function pronounForms() {
+  const raw = readSettingsFile().pronoun;
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!value || value === 'they') {
+    return { subject: 'they', object: 'them', possessive: 'their' };
+  }
+  const parts = value.split(/[\/\s,]+/).filter(Boolean);
+  const subject = parts[0] || 'they';
+  const object = parts[1] || subject;
+  let possessive;
+  if (parts[2]) {
+    possessive = parts[2];
+  } else if (subject === 'she') {
+    possessive = 'her';
+  } else if (subject === 'he') {
+    possessive = 'his';
+  } else {
+    possessive = `${subject}s`;
+  }
+  return { subject, object, possessive };
+}
+
+function applyPronouns(text) {
+  if (typeof text !== 'string' || !text) return text;
+  const { subject, object, possessive } = pronounForms();
+  return text
+    .replace(/\btheirs\b/gi, possessive)
+    .replace(/\btheir\b/gi, possessive)
+    .replace(/\bthem\b/gi, object)
+    .replace(/\bthey\b/gi, subject);
 }
 
 function refocusToolAfterClick() {
