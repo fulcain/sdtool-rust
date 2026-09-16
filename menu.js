@@ -1834,12 +1834,6 @@ function generateMenu() {
           actions: [{ toggleSetting: "always_on_top" }],
         },
         {
-          icon: '<i class="fa-solid fa-gamepad"></i>',
-          name: "Game Window",
-          description: (settings.game_window || "FiveM") + ": commands are typed here",
-          actions: [{ setting: "game_window" }],
-        },
-        {
           icon: '<i class="fa-solid fa-crosshairs"></i>',
           name: "Focus Tool After Clicking",
           description: settings.refocus_tool_after_click === false ? "OFF: stay in the game" : "ON: come back to the tool",

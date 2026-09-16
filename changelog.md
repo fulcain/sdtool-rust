@@ -5,7 +5,7 @@
 - The menu can now be driven with the mouse: a left click on a row selects it and opens or runs it, exactly like the select hotkey. Double clicks only fire once.
 - Added a Focus SD Tool hotkey (default Ctrl+Shift+Space) that pulls the window in front of FiveM, and sends focus back to the game when pressed again. It can be changed under Hotkeys > Focus SD Tool.
 - Commands are now always typed into the game window. If the SD Tool has focus (for example after clicking a menu row) focus is handed to FiveM first, and mouse driven actions bring the tool back to the front afterwards.
-- Added a Game Window setting so the tool knows which window to send commands to and focus (default FiveM).
+- Added a Game Window setting so the tool knows which window to send commands to and focus (default FiveM). (Later fixed to always be FiveM.)
 - Added a Focus Tool After Clicking setting to keep the game focused after a clicked command instead of returning to the tool.
 - Keybind dialogs now keep every modifier when saving (Ctrl+Shift is no longer dropped), and offer Space, Insert, Delete, Home, End, PageUp, PageDown and Backspace as keys.
 
