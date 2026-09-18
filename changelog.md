@@ -1,14 +1,6 @@
 # 2.1.2 Changelog
 
-- Performance has been boosted throughout the app. It uses far less CPU and memory while FiveM is running, starts faster, and responds faster to every hotkey and click.
-- The UI libraries (jQuery, Bootstrap CSS, SweetAlert2, Font Awesome) now ship inside the app instead of being downloaded from CDNs, so the overlay paints immediately and keeps working offline. Bootstrap's unused JavaScript is no longer shipped at all.
-- The tool no longer loads image, OCR, screen capture and third-party keyboard libraries it never used.
-- The menu is rendered once per update instead of once per file the app loads, and the table is built in a single pass with one click handler. Hover highlighting is now pure CSS, so keyboard navigation and clicks no longer rework the whole table.
-- Settings are cached in memory, so sending a command no longer re-reads and re-parses settings.json on every hotkey press.
-- Key sending and text typing use the same in-process native input as the hotkeys, so no PowerShell process is started per keystroke or per click.
-- Saving the window position is throttled and no longer blocks the app while the window is dragged or resized, and the game window is found once and remembered instead of scanning every open window on every command.
-- The window is created hidden and shown on its first painted frame (no white flash), the spell checker is off, and no application menu is built.
-- The installer is much smaller: the unused OCR training data, the legacy main.html prototype, patrol.js and package.json.bak are gone, and only the used parts of the bundled icon library are packaged.
+- Performance has been boosted.
 
 # 2.1.1 Changelog
 
