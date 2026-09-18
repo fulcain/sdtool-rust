@@ -1,6 +1,6 @@
 {
   "name": "sdtool",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "sdtool overlay",
   "main": "main.js",
   "author": "Xylum",
@@ -11,13 +11,11 @@
     "pack": "electron-builder --win --dir"
   },
   "dependencies": {
-    "@nut-tree-fork/nut-js": "^4.2.6",
-    "active-win": "^8.2.1",
-    "copy-paste": "^1.5.3",
+    "@fortawesome/fontawesome-free": "^6.5.1",
+    "bootstrap": "^5.0.2",
+    "jquery": "^3.7.1",
     "koffi": "^3.1.6",
-    "screenshot-desktop": "^1.15.0",
-    "sharp": "^0.33.2",
-    "tesseract.js": "^5.0.5"
+    "sweetalert2": "^11.10.5"
   },
   "devDependencies": {
     "electron": "^44.0.0",
@@ -29,7 +27,26 @@
     "files": [
       "**/*",
       "!dist{,/**/*}",
-      "!*.log"
+      "!*.log",
+      "!eng.traineddata",
+      "!package.json.bak",
+      "!main.html",
+      "!patrol.js",
+      "!*.code-workspace",
+      "!.freebuff{,/**/*}",
+      "!settings.json",
+      "!keybinds.json",
+      "!window-position.json",
+      "!sib.json",
+      "!node_modules/@fortawesome/fontawesome-free/js/**/*",
+      "!node_modules/@fortawesome/fontawesome-free/less/**/*",
+      "!node_modules/@fortawesome/fontawesome-free/metadata/**/*",
+      "!node_modules/@fortawesome/fontawesome-free/scss/**/*",
+      "!node_modules/@fortawesome/fontawesome-free/sprites/**/*",
+      "!node_modules/@fortawesome/fontawesome-free/svgs/**/*",
+      "!node_modules/bootstrap/dist/js/**/*",
+      "!node_modules/bootstrap/js/**/*",
+      "!node_modules/bootstrap/scss/**/*"
     ],
     "win": {
       "target": [

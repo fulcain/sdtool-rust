@@ -1,27 +1,14 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, desktopCapturer, clipboard } = require("electron");
-const Tesseract = require("tesseract.js");
+const { app, BrowserWindow, Menu, ipcMain, globalShortcut, clipboard } = require("electron");
 const path = require("path");
-const { keyboard, Key } = require("@nut-tree-fork/nut-js");
-var ncp = require("copy-paste");
 const fs = require("fs");
 const { exec } = require('child_process');
 const os = require("os");
-const { spawn } = require("child_process");
 const nativeInput = require('./native-input.js');
 const windowFocus = require('./window-focus.js');
 
 let mainWindow = null;
 
-const WINDOWS_KEY_CODES = {
-  T: 0x54,
-  V: 0x56,
-  F1: 0x70,
-  ENTER: 0x0D,
-};
-
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
-const sharp = require('sharp');
-const activeWin = require('active-win');
 
 // Load utilities for sanitization functions
 // Note: In Node.js context, we need to define these functions here or load from a module
@@ -106,20 +93,31 @@ function createWindow() {
     y: lastState ? lastState.y : 100,
 
     resizable: true,
+    // Painted before it is shown, on a black background, so the overlay never
+    // flashes white and the first frame is already complete.
+    show: false,
+    backgroundColor: "#000000",
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      enableRemoteModule: false,
+      // The spellchecker loads dictionary data in the background and every text
+      // field in this app is a command or a badge number, so it earns nothing.
+      spellcheck: false,
       preload: path.join(__dirname, "preload.js"),
     },
   });
+
+  // Show only once the renderer has something to paint, with a fallback so a
+  // failed load can never leave the overlay invisible.
+  win.once("ready-to-show", () => win.show());
+  setTimeout(() => {
+    if (!win.isDestroyed() && !win.isVisible()) win.show();
+  }, 4000);
 
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
   if (!fs.existsSync(settingsPath)) {
     fs.writeFileSync(settingsPath, '{"badge": "0","radio": "916","active_callsign": "","pronoun": "they","traffic_stop_citation": "VC02 - Speeding 2nd Degree","traffic_stop_id": "","traffic_stop_demerits": "2","department_num_1015": 1,"department_eta_1015": 3,"trace": "","custom_unit_1_callsign": "","joining_callsign": "","traffic_stop_colour": "","traffic_stop_occupants": 2,"traffic_stop_location": "","impound_plate": "","impound_vehicle_colour": "","impound_location": "","impound_deputies": "","impound_image_url": "","impound_vehicle_condition": "Good","impound_reason": "","name": "","department": "SD","atc_departure_location": "Paleto","atc_departure_entity": "Helipad 2","atc_altitude": 2000,"atc_heading": "southbound","atc_arrival_entity": "Helipad 1","atc_arrival_location": "City Hall","traffic_stop_vehicle": "Issi Sport","traffic_stop_plate": "","traffic_stop_ro": "","impound_owner": "","impound_vehicle_model": "Elegy Retro Custom","impound_vehicle_plate": "","impound_vehicle_owner": "","callsign_1": "","callsign_2": "","callsign_4": "","traffic_stop_apply_demerit": false,"traffic_stop_reason": "","callsign_3": ""}');
   }
-
-  console.log('userData: ', app.getPath('userData'));
 
   const windowPositionPath = path.join(app.getPath('userData'), "window-position.json");
   if (!fs.existsSync(windowPositionPath)) {
@@ -136,29 +134,35 @@ function createWindow() {
     fs.writeFileSync(sibPath, '{"traces": []}');
   }
 
-  fs.readFile(settingsPath, (err, data) => {
-    if (err) throw err;
-    const jsonData = JSON.parse(data);
-    // Send the JSON data to the renderer process
-    win.webContents.on("did-finish-load", () => {
-      win.webContents.send("settings", jsonData);
-    });
-  });
+  // Read the three files once and hand them to the renderer in a single batch on
+  // load. This used to be three separate reads (settings.json twice) feeding four
+  // separate did-finish-load listeners, so the renderer rebuilt its entire menu
+  // once per file. The parsed settings are also kept in memory for the command
+  // path, which used to re-read and re-parse the file on every single hotkey.
+  const readJson = (filePath, fallback) => {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    } catch (error) {
+      console.error(`Failed to read ${path.basename(filePath)}:`, error);
+      return fallback;
+    }
+  };
 
-  let keybinds = {};
-  fs.readFile(keybindsPath, (err, data) => {
-    if (err) throw err;
-    const keybinds = JSON.parse(data);
-    
-    // Load settings to get custom keybinds metadata
-    fs.readFile(settingsPath, (err, settingsData) => {
-      if (err) throw err;
-      const settings = JSON.parse(settingsData);
-      
-      // Send the JSON data to the renderer process
-      win.webContents.on("did-finish-load", () => {
-        win.webContents.send("keybinds", keybinds);
+  const settingsData = readJson(settingsPath, {});
+  const keybindsData = readJson(keybindsPath, {});
+  const sibData = readJson(sibPath, {});
+  settingsCache = settingsData;
 
+  // Send the JSON data to the renderer process
+  win.webContents.on("did-finish-load", () => {
+    win.webContents.send("settings", settingsData);
+    win.webContents.send("keybinds", keybindsData);
+    win.webContents.send("sib", sibData);
+
+    const keybinds = keybindsData;
+    const settings = settingsData;
+
+    {
         // Navigation keybinds (required)
         bindKey(win, keybinds.up ?? null, 'Ctrl+Shift+Up', 'handleKeyPress', 'Up');
         bindKey(win, keybinds.down ?? null, 'Ctrl+Shift+Down', 'handleKeyPress', 'Down');
@@ -190,17 +194,7 @@ function createWindow() {
             }
           });
         }
-      });
-    });
-  });
-
-  fs.readFile(sibPath, (err, data) => {
-    if (err) throw err;
-    const jsonData = JSON.parse(data);
-    // Send the JSON data to the renderer process
-    win.webContents.on("did-finish-load", () => {
-      win.webContents.send("sib", jsonData);
-    });
+    }
   });
 
   // Event: Emitted when the window is moved
@@ -242,10 +236,6 @@ function createWindow() {
     win.webContents.send("key-press", key);
   };
 
-  // Register global shortcuts for numpad keys
-
-  keyboard.config.autoDelayMs = 5;
-
   ipcMain.on("window-setting", (_event, data) => {
     if (data?.setting === "always_on_top") {
       const enabled = data.value === true;
@@ -261,6 +251,7 @@ function createWindow() {
   ipcMain.on("settings", (event, data) => {
     // Sanitize all input data before saving
     const sanitizedData = sanitizeObject(data, 10000);
+    settingsCache = sanitizedData;
     const jsonData = JSON.stringify(sanitizedData, null, 2);
     const filePath = path.join(app.getPath("userData"), "settings.json");
     fs.writeFile(filePath, jsonData, (err) => {
@@ -349,6 +340,7 @@ function createWindow() {
           fs.writeFileSync(path.join(userData, file), JSON.stringify(imported[file], null, 2));
         }
       }
+      settingsCache = null; // imported settings replace what is cached
       return { success: true, restartRequired: true };
     }
     return { success: false, error: "Unknown settings action" };
@@ -414,7 +406,9 @@ function createWindow() {
     
     const sanitizedUrl = sanitizeString(data.open, 2048);
     
-    ncp.copy(sanitizedCopy, function () {
+    clipboard.writeText(sanitizedCopy);
+
+    (function () {
       // Determine the command based on the operating system
       let command;
 
@@ -436,7 +430,7 @@ function createWindow() {
       }
 
       exec(command);
-    });
+    })();
   });
 
 
@@ -456,8 +450,6 @@ function bindKey(win, key, defaultKey, func, param) {
       globalShortcut.register(key, () => { send(param); });
     if (func == 'focusToggle')
       globalShortcut.register(key, () => { void toggleAppFocus(); });
-
-    console.log(`Bound ${key}`);
   } catch (e) {
     console.log(`Failed to bind ${key}. Error: ${e}`);
     if (!defaultKey) return;
@@ -569,90 +561,19 @@ function send(data) {
   return sendQueue;
 }
 
-async function sendKey(key) {
-  if (process.platform === "win32" && WINDOWS_KEY_CODES[key]) {
-    await sendWindowsKey(key);
-    return;
-  }
-
-  const nutKey = Key[key];
-  if (!nutKey) throw new Error(`Unsupported key: ${key}`);
-  await keyboard.pressKey(nutKey);
-  await sleep(50);
-  await keyboard.releaseKey(nutKey);
-}
-
-async function sendFiveMKey(key) {
-  const virtualKey = WINDOWS_KEY_CODES[key];
-  if (process.platform === "win32" && virtualKey) {
-    await sendWindowsKey(key);
-    return;
-  }
-
-  const nutKey = Key[key];
-  if (!nutKey) throw new Error(`Unsupported FiveM key: ${key}`);
-
-  await keyboard.pressKey(nutKey);
-  await sleep(50);
-  await keyboard.releaseKey(nutKey);
-}
-
+// Typing goes through the same in-process SendInput path as the hotkeys: no
+// virtual-key emulation (ignored by FiveM) and no per-keystroke PowerShell
+// process, which is what the old implementation did.
 async function typeString(data) {
-  releaseModifierKeys();
+  nativeInput.releaseModifiers();
   const sanitized = sanitizeString(data, 10000);
-  if (sanitized) await keyboard.type(sanitized);
-}
-
-function sendWindowsKey(key) {
-  const isCtrlDown = key === "CTRL_DOWN";
-  const isCtrlUp = key === "CTRL_UP";
-  const actualKey = isCtrlDown || isCtrlUp ? "CTRL" : key;
-  const virtualKey = actualKey === "CTRL" ? 0x11 : WINDOWS_KEY_CODES[actualKey];
-
-  if (process.platform !== "win32") {
-    const nutKey = actualKey === "ENTER" ? Key.Enter : actualKey === "V" ? Key.V : actualKey === "T" ? Key.T : Key.LeftControl;
-    return isCtrlUp ? keyboard.releaseKey(nutKey) : keyboard.pressKey(nutKey);
-  }
-
-  return new Promise((resolve, reject) => {
-    if (!virtualKey) {
-      reject(new Error(`Unsupported key: ${key}`));
-      return;
-    }
-
-    const script = [
-      "$signature = @'",
-      "using System; using System.Runtime.InteropServices;",
-      "public static class NativeInput {",
-      "[StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; public uint padding; }",
-      "[DllImport(\"user32.dll\", SetLastError=true)] public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);",
-      "}",
-      "'@",
-      "Add-Type $signature",
-      "$vk = [int]$args[0]",
-      "$down = New-Object NativeInput+INPUT; $down.type = 1; $down.wVk = $vk; $up = New-Object NativeInput+INPUT; $up.type = 1; $up.wVk = $vk; $up.dwFlags = 2",
-      isCtrlDown ? "$size = [Runtime.InteropServices.Marshal]::SizeOf([Type][NativeInput+INPUT]); $result = [NativeInput]::SendInput(1, @($down), $size); if ($result -ne 1) { exit 1 }" : isCtrlUp ? "$size = [Runtime.InteropServices.Marshal]::SizeOf([Type][NativeInput+INPUT]); $result = [NativeInput]::SendInput(1, @($up), $size); if ($result -ne 1) { exit 1 }" : "$size = [Runtime.InteropServices.Marshal]::SizeOf([Type][NativeInput+INPUT]); $result = [NativeInput]::SendInput(2, @($down, $up), $size); if ($result -ne 2) { exit 1 }"
-    ].join(";");
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script, String(virtualKey)], { windowsHide: true });
-    child.on("error", reject);
-    child.on("close", code => code === 0 ? resolve() : reject(new Error(`SendInput failed with code ${code}`)));
-  });
-}
-
-function releaseModifierKeys() {
-  try {
-    keyboard.releaseKey(Key.LeftControl);
-    keyboard.releaseKey(Key.LeftAlt);
-    keyboard.releaseKey(Key.LeftShift);
-    keyboard.releaseKey(Key.RightControl);
-    keyboard.releaseKey(Key.RightAlt);
-    keyboard.releaseKey(Key.RightShift);
-  } catch (error) {
-    console.error("releaseModifierKeys failed:", error);
-  }
+  if (sanitized) nativeInput.typeText(sanitized);
 }
 
 app.on("ready", () => {
+  // No application menu: it is hidden behind autoHideMenuBar anyway, and not
+  // building it saves a menu construction on startup.
+  Menu.setApplicationMenu(null);
   createWindow();
 });
 
@@ -670,12 +591,45 @@ app.on("activate", () => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  flushWindowState();
 });
 
-// Function to save window state (position and size) to a file
+// Window state is written on every move and resize event, so the write is
+// throttled and asynchronous: a synchronous write per event blocked the main
+// process (and the whole UI) for as long as the window was being dragged.
+let windowStateSaveTimer = null;
+let pendingWindowState = null;
+
 function saveWindowState(state) {
-  const filePath = path.join(app.getPath('userData'), 'window-position.json');
-  fs.writeFileSync(filePath, JSON.stringify(state));
+  pendingWindowState = state;
+  if (windowStateSaveTimer) return;
+  windowStateSaveTimer = setTimeout(() => {
+    windowStateSaveTimer = null;
+    const latest = pendingWindowState;
+    pendingWindowState = null;
+    if (!latest) return;
+    const filePath = path.join(app.getPath('userData'), 'window-position.json');
+    fs.writeFile(filePath, JSON.stringify(latest), (err) => {
+      if (err) console.error('Failed to save window state:', err);
+    });
+  }, 400);
+}
+
+// Final synchronous write on quit, so the last position is never lost.
+function flushWindowState() {
+  if (windowStateSaveTimer) {
+    clearTimeout(windowStateSaveTimer);
+    windowStateSaveTimer = null;
+  }
+  const latest = pendingWindowState;
+  pendingWindowState = null;
+  if (!latest) return;
+  try {
+    const filePath = path.join(app.getPath('userData'), 'window-position.json');
+    fs.writeFileSync(filePath, JSON.stringify(latest));
+  } catch (error) {
+    console.error('Failed to save window state:', error);
+  }
 }
 
 // Function to load window state (position and size) from a file
@@ -686,15 +640,9 @@ function applyAlwaysOnTop(enabled) {
 }
 
 function loadAlwaysOnTopSetting() {
-  try {
-    const settingsPath = path.join(app.getPath('userData'), 'settings.json');
-    if (!fs.existsSync(settingsPath)) return true;
-    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    return settings.always_on_top !== false;
-  } catch (error) {
-    console.error('Failed to load always-on-top setting:', error);
-    return true;
-  }
+  // Reads the cached settings, so startup does not touch the disk again.
+  const settings = readSettingsFile();
+  return settings.always_on_top !== false;
 }
 
 function loadWindowState() {
@@ -713,13 +661,19 @@ function loadWindowState() {
 //  game before typing and (for mouse-driven actions) handed back afterwards.
 // ---------------------------------------------------------------------------
 
-// Settings live in the renderer, so the two values the main process needs are
-// read straight from disk when they are used.
+// Settings live in the renderer, but the command path needs the pronoun setting
+// on every single send. Reading and parsing the file there put a synchronous disk
+// read in the middle of the hotkey path, so the parsed file is cached in memory
+// and refreshed whenever the renderer saves or imports settings.
+let settingsCache = null;
+
 function readSettingsFile() {
+  if (settingsCache) return settingsCache;
   try {
     const settingsPath = path.join(app.getPath('userData'), 'settings.json');
     if (!fs.existsSync(settingsPath)) return {};
-    return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    settingsCache = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    return settingsCache;
   } catch (error) {
     console.error('Failed to read settings for window focus:', error);
     return {};

@@ -1,6 +1,6 @@
 # sdtool (LEOverlay)
 
-**Version:** 2.1.1  
+**Version:** 2.1.2  
 **Author:** Xylum  
 **License:** MIT
 
@@ -60,25 +60,24 @@ leoverlay/
 ## Technology Stack
 
 ### Core
-- **Electron** (^28.2.1) - Desktop application framework
+- **Electron** (^44.0.0) - Desktop application framework
 - **Node.js** - Runtime environment
 
 ### Dependencies
-- **@nut-tree-fork/nut-js** (^4.2.6) - Keyboard automation and input simulation
-- **active-win** (^8.2.1) - Detect active window
-- **copy-paste** (^1.5.3) - Clipboard operations
-- **screenshot-desktop** (^1.15.0) - Screen capture functionality
-- **sharp** (^0.33.2) - Image processing
-- **tesseract.js** (^5.0.5) - OCR (Optical Character Recognition)
+- **koffi** (^3.1.6) - FFI bindings to user32/kernel32, used for native input and window focus
+- **bootstrap / jquery / sweetalert2 / @fortawesome/fontawesome-free** - UI libraries, loaded from `node_modules` so the overlay never waits on a CDN
 
 ### Frontend
-- **Bootstrap 5.0.2** - UI framework (loaded via CDN)
-- **jQuery 3.7.1** - DOM manipulation (loaded via CDN)
-- **SweetAlert2 11.10.5** - Beautiful alert modals (loaded via CDN)
-- **Font Awesome 6.5.1** - Icons (loaded via CDN)
+- **Bootstrap 5.0.2** - CSS only (the JS bundle is not used and not shipped)
+- **jQuery 3.7.1** - DOM manipulation
+- **SweetAlert2 11.10.5** - Alert modals
+- **Font Awesome 6.5.1** - Icons
+
+All four are installed from npm and loaded from `node_modules`, so the overlay paints
+without touching the network and keeps working offline.
 
 ### Build Tools
-- **electron-builder** (^24.12.0) - Package and build executables
+- **electron-builder** (^26.15.3) - Package and build executables
 
 ## Setup Instructions
 
@@ -267,7 +266,7 @@ The application follows Electron's multi-process architecture:
    - Handles IPC (Inter-Process Communication)
    - Manages global keyboard shortcuts
    - Handles file system operations (settings, keybinds)
-   - Keyboard automation using nut-js
+   - Keyboard automation using native SendInput (koffi)
 
 2. **Renderer Process** (`index.js`, `index.html`):
    - UI rendering and user interaction
@@ -301,9 +300,10 @@ Settings are stored in JSON format in the Electron userData directory. The appli
 
 ### Keyboard Automation
 
-The application uses `@nut-tree-fork/nut-js` to simulate keyboard input:
-- Types commands into the active application
-- Uses clipboard for faster text input (copy + paste)
+The application uses Windows `SendInput` through `koffi` (`native-input.js`):
+- Hardware scan codes, which DirectInput/Raw-Input games like FiveM register (virtual keys are ignored by the game)
+- In-process, so no PowerShell or AutoHotkey process is spawned per keystroke
+- Clipboard paste for command text (copy + paste), which is faster and more reliable than emulating every character
 - Handles modifier key releases to prevent stuck keys
 - Sends keystrokes like F1 for in-game commands
 

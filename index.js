@@ -8,13 +8,36 @@ var currentMenu = menu; // Start with the top-level menu
 let currentIndex = 0; // Initialize navigation index
 var inProgress = false;
 
+// The table body is never replaced (only its rows are), so it is looked up once.
+let menuTableBodyRef = null;
+function menuTableBody() {
+  if (!menuTableBodyRef) menuTableBodyRef = document.querySelector("#table-menu tbody");
+  return menuTableBodyRef;
+}
+
+// The row that currently carries the selection highlight, so highlighting only
+// touches the rows that actually change instead of re-classing the whole table.
+let highlightedRow = null;
+
+// The three bootstrap payloads (settings, keybinds, DD data) arrive as separate
+// IPC messages and each one used to regenerate and re-render the entire menu, so
+// startup paid for three full rebuilds of the same menu. Scheduling one rebuild
+// per turn keeps the latest state of all three and renders the menu once.
+let rebuildScheduled = false;
+function rebuildMenuSoon() {
+  if (rebuildScheduled) return;
+  rebuildScheduled = true;
+  setTimeout(() => {
+    rebuildScheduled = false;
+    generateMenu();
+    currentMenu = menu;
+    populateMenu(currentMenu);
+  }, 0);
+}
+
 window.electronAPI.on("settings", (data) => {
-  console.log('settings', data);
   settings = data || {};
   settings.menu_visibility = settings.menu_visibility || {};
-  generateMenu();
-  currentMenu = menu;
-  populateMenu(currentMenu);
 
   if (settings['on_duty_defaults'] == undefined || !settings['on_duty_defaults']) {
     settings['on_duty_1'] = "/melow takes off their civilian clothes, puts them in their locker and puts on their duty uniform";
@@ -22,22 +45,18 @@ window.electronAPI.on("settings", (data) => {
     settings['on_duty_3'] = "/dolow Is on and recording";
     settings['on_duty_defaults'] = true;
   }
+
+  rebuildMenuSoon();
 });
 
 window.electronAPI.on("keybinds", (data) => {
-  console.log('keybinds', data);
   keybinds = data;
-  generateMenu();
-  currentMenu = menu;
-  populateMenu(currentMenu);
+  rebuildMenuSoon();
 });
 
 window.electronAPI.on("sib", (data) => {
-  console.log('sib', data);
   sib = data;
-  generateMenu();
-  currentMenu = menu;
-  populateMenu(currentMenu);
+  rebuildMenuSoon();
 });
 
 window.electronAPI.on("message", (data) => {
@@ -541,7 +560,7 @@ async function executeActions(item, actions) {
           currentMenu = menuStack.pop();
           currentIndex = indexStack.pop();
           populateMenu(currentMenu);
-          highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+          highlightCurrent(menuTableBody().rows, currentIndex);
         }
         
         await window.electronAPI.sendEvent("blur", null);
@@ -729,7 +748,7 @@ async function executeActions(item, actions) {
       currentMenu = visibilityMenu;
       currentIndex = Math.max(0, Math.min(currentIndex, currentMenu.length - 1));
       populateMenu(currentMenu);
-      highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+      highlightCurrent(menuTableBody().rows, currentIndex);
       window.electronAPI.sendEvent("message", {
         type: "success",
         message: `${action.toggleMenu} ${visibility[action.toggleMenu] ? "enabled" : "disabled"}`
@@ -879,7 +898,7 @@ function refreshMenu() {
     currentMenu = currentMenu[indexStack[index]].menu;
   }
   populateMenu(currentMenu); // Refresh the UI to reflect the change
-  highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+  highlightCurrent(menuTableBody().rows, currentIndex);
 }
 
 function markInProgress() {
@@ -928,11 +947,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // Header back button: same behaviour as the back hotkey.
   document.getElementById("back-button")?.addEventListener("click", () => {
     goBack();
-    highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+    highlightCurrent(menuTableBody().rows, currentIndex);
+  });
+
+  // Mouse support is delegated to the table instead of being attached to every
+  // row: the rows are rebuilt on every navigation, so per-row listeners were
+  // re-created hundreds of times a session. Hover is handled by CSS, and clicks
+  // on the row anchors are intercepted so they select the row, not navigate.
+  menuTableBody().addEventListener("click", (event) => {
+    const row = event.target.closest("tr");
+    if (!row || row.dataset.index === undefined) return;
+    event.preventDefault();
+    handleRowClick(Number(row.dataset.index));
   });
 
   window.electronAPI.handleKeyPress((event, key) => {
-    const items = document.querySelectorAll("table tbody tr");
+    const items = menuTableBody().rows;
     switch (key) {
       case "Up":
         currentIndex -= 1;
@@ -949,7 +979,7 @@ document.addEventListener("DOMContentLoaded", () => {
         goBack();
         break;
     }
-    highlightCurrent(document.querySelectorAll("table tbody tr"), currentIndex);
+    highlightCurrent(menuTableBody().rows, currentIndex);
   });
 });
 
@@ -1007,7 +1037,7 @@ function handleRowClick(index) {
   lastClickIndex = index;
   lastClickTick = now;
   currentIndex = index;
-  highlightCurrent(document.querySelectorAll("table tbody tr"), index);
+  highlightCurrent(menuTableBody().rows, index);
   activateCurrent(true);
 }
 
@@ -1032,65 +1062,47 @@ function updateBreadcrumb() {
 
 function populateMenu(menuItems) {
   updateBreadcrumb();
-  const tbody = document.querySelector("table tbody");
-  tbody.innerHTML = ""; // Clear the table for the new menu
+  const tbody = menuTableBody();
 
+  // One string in, one DOM write out. Building the rows node by node and writing
+  // inline styles as we went forced a style recalculation per row, and attached
+  // three listeners to every row — all of it repeated on each menu navigation.
+  const rows = [];
   menuItems.forEach((item, index) => {
     if (!item || typeof item !== 'object') return;
     if (Object.keys(item).length <= 0) return;
 
-    const row = tbody.insertRow();
-    row.id = `menu-item-${index}`; // Add an ID to the row for anchor navigation
+    // Escape HTML to prevent XSS
+    let nameCell = `<h6><a href="#menu-item-${index}" class="menu-link">${escapeHtml(item.name)}</a></h6>`;
+    if (item.description) {
+      nameCell += `<small class='text-400'>${escapeHtml(item.description)}</small>`;
+    }
 
-    let iconCell = row.insertCell();
-    iconCell.innerHTML = item.icon;
-    iconCell.style.width = "30px";
-    iconCell.style.color = "#555";
-
-    let name = item.name;
-    let nameCell = row.insertCell();
-      // Escape HTML to prevent XSS
-      const escapedName = escapeHtml(name);
-      nameCell.innerHTML = `<h6><a href="#menu-item-${index}" class="menu-link">${escapedName}</a></h6>`;
-      if (item.description) {
-        const escapedDescription = escapeHtml(item.description);
-        nameCell.innerHTML += `<small class='text-400'>${escapedDescription}</small>`;
-      }
-
-    let actionsCell = row.insertCell();
-    actionsCell.style.textAlign = "right";
-    actionsCell.style.width = "25px";
+    let marker = "";
     if (item.menu && item.menu.length > 0) {
-      actionsCell.innerHTML = '<i class="fa-solid fa-chevron-right text-danger"></i>';
+      marker = '<i class="fa-solid fa-chevron-right text-danger"></i>';
     } else if (item.actions) {
-      actionsCell.innerHTML = '<i class="fa-solid fa-bolt text-warning"></i>';
-    } else {
-      actionsCell.innerHTML = "";
+      marker = '<i class="fa-solid fa-bolt text-warning"></i>';
     }
 
-    if (index === 0) {
-      highlightCurrent(document.querySelectorAll("table tbody tr"), 0);
-    }
-
-    // Mouse support: one left click selects the row and opens / runs it, exactly
-    // like the select hotkey. Hovering marks the row that would be clicked.
-    row.style.cursor = "pointer";
-    row.addEventListener("mouseenter", () => {
-      if (index !== currentIndex) row.classList.add("hovered");
-    });
-    row.addEventListener("mouseleave", () => {
-      row.classList.remove("hovered");
-    });
-    row.addEventListener("click", (event) => {
-      // highlightCurrent scrolls by clicking the row's anchor; ignore those
-      // synthetic clicks so they cannot open the row again.
-      if (event.isTrusted === false) return;
-      event.preventDefault();
-      handleRowClick(index);
-    });
+    rows.push(
+      `<tr id="menu-item-${index}" data-index="${index}">` +
+      `<td class="menu-icon">${item.icon ?? ''}</td>` +
+      `<td>${nameCell}</td>` +
+      `<td class="menu-marker">${marker}</td>` +
+      "</tr>"
+    );
   });
 
+  tbody.innerHTML = rows.join("");
+
+  // The previous rows are gone, so the tracked highlight is stale.
+  highlightedRow = null;
+  const rowCount = tbody.rows.length;
+  if (currentIndex >= rowCount) currentIndex = Math.max(0, rowCount - 1);
+
   updateBackButton();
+  highlightCurrent(tbody.rows, currentIndex);
 }
 
 // The back button in the header sits next to the breadcrumb and mirrors the
@@ -1104,19 +1116,20 @@ function updateBackButton() {
 }
 
 
+// Only the rows that change are touched, and the selected row is scrolled into
+// view directly. This used to walk every row and click its anchor on every key
+// press, which navigated and forced a layout of the whole table each time.
 function highlightCurrent(items, index) {
-  items.forEach((item, i) => {
-    if (i === index) {
-      item.classList.add("selected");
-      // Navigate to the anchor
-      const anchor = item.querySelector("a.menu-link");
-      if (anchor) {
-        anchor.click(); // This will navigate directly to the anchor tag
-      }
-    } else {
-      item.classList.remove("selected");
-    }
-  });
+  const next = items[index];
+  if (highlightedRow && highlightedRow !== next) {
+    highlightedRow.classList.remove("selected");
+  }
+  if (!next) return;
+  next.classList.add("selected");
+  if (highlightedRow !== next) {
+    highlightedRow = next;
+    next.scrollIntoView({ block: "nearest" });
+  }
 }
 
 
