@@ -1,10 +1,4 @@
-node_modules/
-dist/
+/target/
+/backup/
+/dist/
 *.log
-.freebuff/
-settings.json
-keybinds.json
-sib.json
-window-position.json
-package.json.bak
-.freebuff

@@ -1,0 +1,77 @@
+name: Build Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          toolchain: stable
+          target: x86_64-pc-windows-msvc
+          build-warnings: ""
+          cache: false
+
+      - name: Build executable
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Install Inno Setup
+        run: choco install innosetup --version=6.7.1 --yes --no-progress
+
+      - name: Prepare release assets
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $compiler "/DAppVersion=$version" "installer\sdtool.iss"
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          $exeAsset = "SDTool-$env:RELEASE_TAG-windows-x64.exe"
+          $setupAsset = "SDTool-$env:RELEASE_TAG-windows-x64-setup.exe"
+          Copy-Item -LiteralPath "target\x86_64-pc-windows-msvc\release\sdtool.exe" -Destination $exeAsset
+          Copy-Item -LiteralPath "dist\sdtool-setup.exe" -Destination $setupAsset
+
+          foreach ($asset in @($exeAsset, $setupAsset)) {
+            $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash *$asset" | Out-File -LiteralPath "$asset.sha256" -Encoding ascii
+          }
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $exeAsset = "SDTool-$env:RELEASE_TAG-windows-x64.exe"
+          $setupAsset = "SDTool-$env:RELEASE_TAG-windows-x64-setup.exe"
+          $assets = @($exeAsset, "$exeAsset.sha256", $setupAsset, "$setupAsset.sha256")
+
+          gh release view $env:RELEASE_TAG --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG $assets --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $assets `
+              --title "SD Tool $env:RELEASE_TAG" `
+              --generate-notes
+          }
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }

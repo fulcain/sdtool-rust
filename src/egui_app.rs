@@ -1,0 +1,705 @@
+use crate::commands::{self, CommandStatus};
+use crate::backup_io;
+use crate::error::AppResult;
+use crate::hotkey_service::{HotkeyEvent, HotkeyService};
+use crate::hotkeys;
+use crate::menu_model::{self, Action, MenuItem, MenuItemKind};
+use crate::settings::{Keybinds, Settings, Sib, WindowState};
+use eframe::egui::{self, Align, Align2, Color32, CornerRadius, Frame, Key, Layout, Margin, RichText, Stroke, Vec2};
+use eframe::{App, CreationContext};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
+
+const BG: Color32 = Color32::from_rgb(19, 22, 27);
+const PANEL: Color32 = Color32::from_rgb(27, 31, 38);
+const ROW: Color32 = Color32::from_rgb(34, 39, 47);
+const ROW_HOVER: Color32 = Color32::from_rgb(44, 49, 57);
+const GOLD: Color32 = Color32::from_rgb(218, 173, 62);
+const GOLD_LIGHT: Color32 = Color32::from_rgb(255, 218, 112);
+const GOLD_DARK: Color32 = Color32::from_rgb(66, 52, 25);
+const TEXT: Color32 = Color32::from_rgb(242, 240, 231);
+const MUTED: Color32 = Color32::from_rgb(157, 162, 170);
+
+enum Popup {
+    Input { title: String, setting: String, value: String },
+    Keybind { id: String, modifier: String, key: String },
+    AddKeybind { name: String, command: String },
+    EditKeybind { id: String, name: String, command: String },
+    DeleteKeybind { id: String, is_builtin: bool },
+    About,
+}
+
+enum PopupResult {
+    SaveInput(String, String),
+    SaveKeybind(String, String),
+    SaveNewKeybind { name: String, command: String },
+    SaveEditedKeybind { id: String, name: String, command: String },
+    DeleteKeybind { id: String, is_builtin: bool },
+}
+
+pub struct SdToolApp {
+    settings: Settings,
+    keybinds: Keybinds,
+    _sib: Sib,
+    window_state: WindowState,
+    menu_model: menu_model::MenuModel,
+    menu_stack: Vec<Vec<MenuItem>>,
+    menu_path: Vec<String>,
+    current_index: usize,
+    focus_selected_item: bool,
+    in_progress: bool,
+    status: String,
+    status_tx: Sender<CommandStatus>,
+    status_rx: Receiver<CommandStatus>,
+    hotkey_tx: Sender<HotkeyEvent>,
+    hotkey_rx: Receiver<HotkeyEvent>,
+    hotkeys: HotkeyService,
+    popup: Option<Popup>,
+    logo: egui::TextureHandle,
+}
+
+impl SdToolApp {
+    pub fn new(settings: Settings, keybinds: Keybinds, sib: Sib, window_state: WindowState, cc: &CreationContext<'_>) -> Self {
+        configure_theme(&cc.egui_ctx);
+        let (status_tx, status_rx) = mpsc::channel();
+        let (hotkey_tx, hotkey_rx) = mpsc::channel();
+        let logo_pixels = image::load_from_memory(include_bytes!("../LSSD.png"))
+            .expect("the bundled LSSD logo must be a valid PNG")
+            .to_rgba8();
+        let logo = cc.egui_ctx.load_texture(
+            "LSSD logo",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [logo_pixels.width() as usize, logo_pixels.height() as usize],
+                logo_pixels.as_raw(),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let (hotkeys, status) = HotkeyService::start(keybinds.clone(), settings.clone(), hotkey_tx.clone());
+        let menu_model = menu_model::MenuModel::generate(&settings, &keybinds);
+        Self {
+            settings, keybinds, _sib: sib, window_state, menu_model,
+            menu_stack: Vec::new(), menu_path: Vec::new(), current_index: 0,
+            focus_selected_item: false,
+            in_progress: false, status, status_tx, status_rx,
+            hotkey_tx, hotkey_rx, hotkeys, popup: None, logo,
+        }
+    }
+
+    fn current_menu(&self) -> Vec<MenuItem> {
+        let mut menu = self.menu_stack.last().cloned().unwrap_or_else(|| self.menu_model.top_level.clone());
+        if !self.menu_stack.is_empty() {
+            menu.insert(0, MenuItem::action("", "Back to previous menu", vec![Action::NavigateBack]));
+        }
+        menu
+    }
+
+    fn go_back(&mut self) {
+        if self.menu_stack.pop().is_some() {
+            self.menu_path.pop();
+            self.current_index = 0;
+        }
+    }
+
+    fn refresh_menu(&mut self) {
+        self.menu_model = menu_model::MenuModel::generate(&self.settings, &self.keybinds);
+        self.menu_stack.clear();
+        self.menu_path.clear();
+        self.current_index = 0;
+    }
+
+    fn save_settings(&mut self) {
+        match self.settings.save() {
+            Ok(()) => self.status = "Settings saved".to_string(),
+            Err(error) => self.status = format!("Could not save settings: {error}"),
+        }
+    }
+
+    fn restart_hotkeys(&mut self) {
+        self.status = self.hotkeys.restart(self.keybinds.clone(), self.settings.clone(), self.hotkey_tx.clone());
+    }
+
+    fn activate_current(&mut self) {
+        if self.in_progress { return; }
+        let menu = self.current_menu();
+        let Some(item) = menu.get(self.current_index).cloned() else { return; };
+        match item.kind {
+            MenuItemKind::Submenu(children) => {
+                self.menu_path.push(item.name);
+                self.menu_stack.push(children);
+                self.current_index = 0;
+            }
+            MenuItemKind::Action(actions) => self.run_menu_actions(actions),
+            MenuItemKind::Setting { setting } => {
+                self.popup = Some(Popup::Input {
+                    title: format!("Set {}", item.name),
+                    value: self.settings.get_str(&setting), setting,
+                });
+            }
+            MenuItemKind::Toggle { setting } => {
+                let enabled = !self.settings.get_bool(&setting);
+                self.settings.insert(setting, serde_json::Value::Bool(enabled));
+                self.save_settings();
+                self.refresh_menu();
+            }
+            MenuItemKind::Colours { setting } => self.open_choice_menu(&setting, &[
+                "Black", "White", "Grey", "Red", "Blue", "Green", "Orange", "Yellow", "Purple", "Pink", "Chrome",
+            ]),
+            MenuItemKind::Locations { setting } => self.open_choice_menu(&setting, &[
+                "Senora Freeway", "Great Ocean Highway", "Los Santos Freeway", "Route 68", "Union Road",
+                "East Joshua Road", "Joshua Road", "Senora Way", "Senora Road",
+            ]),
+        }
+    }
+
+    fn open_choice_menu(&mut self, setting: &str, options: &[&str]) {
+        let children = options.iter().map(|value| MenuItem::action(
+            "", *value,
+            vec![Action::SetSetting { setting: setting.to_string(), value: (*value).to_string() }, Action::NavigateBack],
+        )).collect();
+        self.menu_stack.push(children);
+        self.menu_path.push("Choose value".to_string());
+        self.current_index = 0;
+    }
+
+    fn run_menu_actions(&mut self, actions: Vec<Action>) {
+        let mut command_actions = Vec::new();
+        let mut settings_changed = false;
+        let mut navigate_back = false;
+        for action in actions {
+            match action {
+                Action::Send(text) => command_actions.push(commands::Action::Send(text)),
+                Action::SendKey(key) => command_actions.push(commands::Action::SendKey(key)),
+                Action::SendString(text) => command_actions.push(commands::Action::SendString(text)),
+                Action::Delay(ms) => command_actions.push(commands::Action::Delay(ms)),
+                Action::Required(keys) => command_actions.push(commands::Action::Required(keys)),
+                Action::SetSetting { setting, value } => {
+                    self.settings.insert(setting, serde_json::Value::String(value));
+                    settings_changed = true;
+                }
+                Action::NavigateBack => navigate_back = true,
+                Action::Keybind { keybind_id } => {
+                    let binding = self.keybinds.get(&keybind_id).and_then(|v| v.as_deref()).unwrap_or("");
+                    let (modifier, key) = binding.rsplit_once('+').unwrap_or(("", binding));
+                    self.popup = Some(Popup::Keybind { id: keybind_id, modifier: modifier.to_string(), key: key.to_string() });
+                    break;
+                }
+                Action::EditKeybind { keybind_id } => {
+                    let custom = self.settings.get("custom_keybinds").and_then(|value| value.as_array())
+                        .and_then(|items| items.iter().find(|item| item.get("id").and_then(|value| value.as_str()) == Some(keybind_id.as_str())));
+                    if let Some(custom) = custom {
+                        self.popup = Some(Popup::EditKeybind {
+                            id: keybind_id,
+                            name: custom.get("name").and_then(|value| value.as_str()).unwrap_or("").to_string(),
+                            command: custom.get("command").and_then(|value| value.as_str()).unwrap_or("").to_string(),
+                        });
+                    } else {
+                        self.status = "Custom keybind was not found".to_string();
+                    }
+                    break;
+                }
+                Action::AddKeybind => {
+                    self.popup = Some(Popup::AddKeybind { name: String::new(), command: String::new() });
+                    break;
+                }
+                Action::SettingsImportExport { action } => {
+                    self.import_export_settings(&action);
+                    break;
+                }
+                Action::About => {
+                    self.popup = Some(Popup::About);
+                    break;
+                }
+                Action::DeleteKeybind { keybind_id, is_builtin } => {
+                    self.popup = Some(Popup::DeleteKeybind { id: keybind_id, is_builtin });
+                    break;
+                }
+                Action::ToggleSetting { setting } => {
+                    let enabled = !self.settings.get_bool(&setting);
+                    self.settings.insert(setting, serde_json::Value::Bool(enabled));
+                    settings_changed = true;
+                }
+                _ => {}
+            }
+        }
+        if self.popup.is_some() { return; }
+        if settings_changed {
+            self.save_settings();
+            self.refresh_menu();
+            self.restart_hotkeys();
+        }
+        if navigate_back { self.go_back(); }
+        if !command_actions.is_empty() { self.execute(command_actions); }
+    }
+
+    fn execute(&mut self, actions: Vec<commands::Action>) {
+        if self.in_progress { return; }
+        self.in_progress = true;
+        self.status = "Running command…".to_string();
+        commands::execute_actions_async(actions, self.settings.clone(), self.status_tx.clone());
+    }
+
+    fn run_command(&mut self, command: String) {
+        self.execute(vec![commands::Action::Send(command)]);
+    }
+
+    fn import_export_settings(&mut self, action: &str) {
+        if action == "export" {
+            let path = rfd::FileDialog::new()
+                .add_filter("SD Tool backup", &["json"])
+                .set_file_name("sdtool settings.json")
+                .save_file();
+            if let Some(path) = path {
+                self.status = match backup_io::save_backup(&path) {
+                    Ok(()) => format!("Settings backup saved to {}", path.display()),
+                    Err(error) => format!("Could not save settings backup: {error}"),
+                };
+            }
+            return;
+        }
+
+        if action == "import" {
+            let path = rfd::FileDialog::new()
+                .add_filter("SD Tool backup", &["json"])
+                .pick_file();
+            let Some(path) = path else { return; };
+            if let Err(error) = backup_io::load_backup(&path) {
+                self.status = format!("Could not load settings backup: {error}");
+                return;
+            }
+            let reload_result: AppResult<()> = (|| {
+                self.settings = Settings::load()?;
+                self.keybinds = Keybinds::load()?;
+                self._sib = Sib::load()?;
+                Ok(())
+            })();
+            match reload_result {
+                Ok(()) => {
+                    self.refresh_menu();
+                    self.restart_hotkeys();
+                    self.status = "Settings backup loaded".to_string();
+                }
+                Err(error) => self.status = format!("Backup loaded, but app state could not refresh: {error}"),
+            }
+        }
+    }
+
+    fn handle_popup_result(&mut self, result: PopupResult) {
+        match result {
+            PopupResult::SaveInput(setting, value) => {
+                let value = sanitize_input(&value, 10_000);
+                self.settings.insert(setting, serde_json::Value::String(value));
+                self.save_settings();
+                self.refresh_menu();
+            }
+            PopupResult::SaveKeybind(id, binding) => {
+                self.keybinds.insert(id, Some(binding));
+                match self.keybinds.save() {
+                    Ok(()) => {
+                        self.status = "Keybind saved".to_string();
+                        self.refresh_menu();
+                        self.restart_hotkeys();
+                    }
+                    Err(error) => self.status = format!("Could not save keybind: {error}"),
+                }
+            }
+            PopupResult::SaveNewKeybind { name, command } => {
+                let name = sanitize_input(&name, 100);
+                let command = sanitize_input(&command, 1000);
+                if name.trim().is_empty() || command.trim().is_empty() {
+                    self.status = "Enter both a name and a command".to_string();
+                    return;
+                }
+                let timestamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos();
+                let id = format!("custom_{timestamp}");
+                let custom = self.settings.inner.entry("custom_keybinds".to_string())
+                    .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                if !custom.is_array() { *custom = serde_json::Value::Array(Vec::new()); }
+                custom.as_array_mut().unwrap().push(serde_json::json!({
+                    "id": id.clone(),
+                    "name": name,
+                    "command": command,
+                }));
+                self.keybinds.insert(id, None);
+                if let Err(error) = self.settings.save().and_then(|_| self.keybinds.save()) {
+                    self.status = format!("Could not save custom keybind: {error}");
+                    return;
+                }
+                self.refresh_menu();
+                self.restart_hotkeys();
+                self.status = "Custom keybind added; assign its shortcut from the Hotkeys menu".to_string();
+            }
+            PopupResult::SaveEditedKeybind { id, name, command } => {
+                let name = sanitize_input(&name, 100);
+                let command = sanitize_input(&command, 1000);
+                if name.trim().is_empty() || command.trim().is_empty() {
+                    self.status = "Enter both a name and a command".to_string();
+                    return;
+                }
+                let custom = self.settings.get_mut("custom_keybinds").and_then(|value| value.as_array_mut())
+                    .and_then(|items| items.iter_mut().find(|item| item.get("id").and_then(|value| value.as_str()) == Some(id.as_str())));
+                let Some(custom) = custom else {
+                    self.status = "Custom keybind was not found".to_string();
+                    return;
+                };
+                custom["name"] = serde_json::Value::String(name);
+                custom["command"] = serde_json::Value::String(command);
+                match self.settings.save() {
+                    Ok(()) => {
+                        self.refresh_menu();
+                        self.restart_hotkeys();
+                        self.status = "Custom keybind updated".to_string();
+                    }
+                    Err(error) => self.status = format!("Could not save custom keybind: {error}"),
+                }
+            }
+            PopupResult::DeleteKeybind { id, is_builtin } => {
+                self.keybinds.remove(&id);
+                if is_builtin {
+                    self.settings.insert(format!("deleted_keybinds_{id}"), serde_json::Value::Bool(true));
+                    let deleted = self.settings.inner.entry("deleted_keybinds".to_string())
+                        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                    if !deleted.is_array() { *deleted = serde_json::Value::Array(Vec::new()); }
+                    if !deleted.as_array().unwrap().iter().any(|item| item.as_str() == Some(&id)) {
+                        deleted.as_array_mut().unwrap().push(serde_json::Value::String(id));
+                    }
+                } else if let Some(custom) = self.settings.get_mut("custom_keybinds").and_then(|value| value.as_array_mut()) {
+                    custom.retain(|item| item.get("id").and_then(|value| value.as_str()) != Some(id.as_str()));
+                }
+                let _ = self.keybinds.save();
+                self.save_settings();
+                self.refresh_menu();
+                self.restart_hotkeys();
+            }
+        }
+    }
+
+    fn draw_popup(&mut self, ctx: &egui::Context) {
+        let Some(popup) = self.popup.as_mut() else { return; };
+        let mut open = true;
+        let mut result = None;
+        let title = match popup {
+            Popup::Input { title, .. } => title.clone(),
+            Popup::Keybind { id, .. } => format!("Assign keybind · {id}"),
+            Popup::AddKeybind { .. } => "Add Custom Keybind".to_string(),
+            Popup::EditKeybind { .. } => "Edit Custom Keybind".to_string(),
+            Popup::DeleteKeybind { id, .. } => format!("Delete keybind · {id}"),
+            Popup::About => "About SD Tool".to_string(),
+        };
+        egui::Window::new(title)
+            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+            .collapsible(false)
+            .resizable(false)
+            .open(&mut open)
+            .frame(Frame::new().fill(PANEL).stroke(Stroke::new(1.0, GOLD_DARK)).corner_radius(CornerRadius::same(12)).inner_margin(Margin::same(18)))
+            .show(ctx, |ui| match popup {
+                Popup::Input { setting, value, .. } => {
+                    ui.label("New value");
+                    ui.add_space(4.0);
+                    let response = ui.add(
+                        egui::TextEdit::singleline(value)
+                            .desired_width(340.0)
+                            .margin(Margin::symmetric(12, 9)),
+                    );
+                    response.request_focus();
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!value.trim().is_empty(), egui::Button::new("Save").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::SaveInput(setting.clone(), value.clone())));
+                        }
+                    });
+                }
+                Popup::Keybind { id, modifier, key } => {
+                    ui.label("Choose a modifier and key. The shortcut takes effect as soon as you save it.");
+                    ui.add_space(12.0);
+                    let modifier_label = if modifier.is_empty() { "No modifier".to_string() } else { modifier.clone() };
+                    let key_label = if key.is_empty() { "Select key".to_string() } else { key.clone() };
+                    egui::ComboBox::from_id_salt("keybind_modifier")
+                        .selected_text(modifier_label)
+                        .show_ui(ui, |ui| {
+                            for option in hotkeys::modifier_options() {
+                                let label = if option.is_empty() { "No modifier" } else { option };
+                                ui.selectable_value(modifier, option.to_string(), label);
+                            }
+                        });
+                    egui::ComboBox::from_id_salt("keybind_key")
+                        .selected_text(key_label)
+                        .show_ui(ui, |ui| {
+                            for option in hotkeys::key_options() {
+                                ui.selectable_value(key, option.clone(), option);
+                            }
+                        });
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!key.is_empty(), egui::Button::new("Save keybind").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            let binding = if modifier.is_empty() { key.clone() } else { format!("{modifier}+{key}") };
+                            if hotkeys::validate_keybind(&binding) {
+                                result = Some(Some(PopupResult::SaveKeybind(id.clone(), binding)));
+                            }
+                        }
+                    });
+                }
+                Popup::AddKeybind { name, command } => {
+                    ui.label("Choose a name and the command this shortcut should send.");
+                    ui.add_space(8.0);
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(6.0);
+                    ui.label("Command");
+                    ui.add(egui::TextEdit::singleline(command).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!name.trim().is_empty() && !command.trim().is_empty(), egui::Button::new("Add keybind").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::SaveNewKeybind { name: name.clone(), command: command.clone() }));
+                        }
+                    });
+                }
+                Popup::EditKeybind { id, name, command } => {
+                    ui.label("Update the shortcut name and command.");
+                    ui.add_space(8.0);
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(6.0);
+                    ui.label("Command");
+                    ui.add(egui::TextEdit::singleline(command).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!name.trim().is_empty() && !command.trim().is_empty(), egui::Button::new("Save changes").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::SaveEditedKeybind { id: id.clone(), name: name.clone(), command: command.clone() }));
+                        }
+                    });
+                }
+                Popup::DeleteKeybind { id, is_builtin } => {
+                    ui.label(format!("Remove the assigned shortcut for {id}?"));
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add(egui::Button::new("Delete").fill(Color32::from_rgb(151, 57, 53)).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::DeleteKeybind { id: id.clone(), is_builtin: *is_builtin }));
+                        }
+                    });
+                }
+                Popup::About => {
+                    ui.vertical_centered(|ui| {
+                        ui.add(egui::Image::new((self.logo.id(), Vec2::splat(68.0))).corner_radius(CornerRadius::same(10)));
+                        ui.add_space(10.0);
+                        ui.label(RichText::new(format!("SD Tool {}", env!("CARGO_PKG_VERSION"))).size(18.0).strong().color(TEXT));
+                        ui.label(RichText::new("Windows desktop helper for LSSD roleplay").size(11.0).color(MUTED));
+                    });
+                    ui.add_space(14.0);
+                    ui.label(RichText::new("Original developer").strong().color(GOLD));
+                    ui.label("Xylum — original SD Tool and Electron application");
+                    ui.add_space(8.0);
+                    ui.label(RichText::new("Rust version maintainer").strong().color(GOLD));
+                    ui.label("@fulcain — maintains and updates this Rust version");
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("Licensed under MIT").size(10.0).color(MUTED));
+                    ui.add_space(12.0);
+                    if ui.add(egui::Button::new("Close").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                        result = Some(None);
+                    }
+                }
+            });
+        if !open { self.popup = None; }
+        if let Some(result) = result {
+            self.popup = None;
+            if let Some(result) = result { self.handle_popup_result(result); }
+        }
+    }
+
+    fn handle_events(&mut self, ctx: &egui::Context) {
+        let hotkey_events: Vec<_> = self.hotkey_rx.try_iter().collect();
+        for event in hotkey_events {
+            match event {
+                HotkeyEvent::Navigate(key) => self.navigate(&key),
+                HotkeyEvent::Command(command) => self.run_command(command),
+                HotkeyEvent::Focus => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    self.focus_selected_item = self.popup.is_none();
+                }
+            }
+        }
+        let statuses: Vec<_> = self.status_rx.try_iter().collect();
+        for status in statuses {
+            match status {
+                CommandStatus::InProgress => { self.in_progress = true; self.status = "Running command…".to_string(); }
+                CommandStatus::Completed => { self.in_progress = false; self.status = "Completed".to_string(); }
+                CommandStatus::Failed(message) => { self.in_progress = false; self.status = format!("Failed: {message}"); }
+            }
+        }
+    }
+
+    fn navigate(&mut self, direction: &str) {
+        if self.in_progress || self.popup.is_some() { return; }
+        let count = self.current_menu().len();
+        if count == 0 { return; }
+        match direction {
+            "Up" => self.current_index = self.current_index.saturating_sub(1),
+            "Down" => self.current_index = (self.current_index + 1) % count,
+            "Back" => self.go_back(),
+            "Enter" => self.activate_current(),
+            _ => {}
+        }
+    }
+}
+
+impl App for SdToolApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.handle_events(&ctx);
+        let keyboard = ctx.input(|input| {
+            if input.modifiers != egui::Modifiers::NONE { return None; }
+            if input.key_pressed(Key::ArrowUp) { Some("Up") }
+            else if input.key_pressed(Key::ArrowDown) { Some("Down") }
+            else if input.key_pressed(Key::Enter) { Some("Enter") }
+            else if input.key_pressed(Key::Escape) || input.key_pressed(Key::Backspace) { Some("Back") }
+            else { None }
+        });
+        if let Some(key) = keyboard { self.navigate(key); }
+
+        let outer = ctx.input(|input| input.viewport().outer_rect);
+        if let Some(rect) = outer {
+            self.window_state.x = rect.left() as i32;
+            self.window_state.y = rect.top() as i32;
+            self.window_state.width = rect.width() as i32;
+            self.window_state.height = rect.height() as i32;
+        }
+
+        let mut activated = None;
+        egui::CentralPanel::default().frame(Frame::new().fill(BG).inner_margin(Margin::same(16))).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::Image::new((self.logo.id(), Vec2::splat(52.0)))
+                        .corner_radius(CornerRadius::same(8)),
+                );
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("SD TOOL").size(22.0).strong().color(TEXT));
+                    let path = if self.menu_path.is_empty() { "LSSD · QUICK MENU".to_string() } else { self.menu_path.join("  /  ") };
+                    ui.label(RichText::new(path).size(11.0).strong().color(GOLD));
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if !self.menu_stack.is_empty() && ui.add(egui::Button::new("<  BACK").fill(ROW).stroke(Stroke::new(1.0, GOLD_DARK))).clicked() {
+                        self.go_back();
+                    }
+                });
+            });
+
+            ui.add_space(16.0);
+            Frame::new().fill(PANEL).corner_radius(CornerRadius::same(12)).inner_margin(Margin::symmetric(14, 10)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("MENU").size(10.0).strong().color(MUTED));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(RichText::new(if self.in_progress { "BUSY" } else { "READY" }).size(10.0).strong().color(if self.in_progress { GOLD_LIGHT } else { GOLD }));
+                    });
+                });
+            });
+            ui.add_space(8.0);
+
+            let items = self.current_menu();
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                for (index, item) in items.iter().enumerate() {
+                    let selected = index == self.current_index;
+                    let fill = if selected { GOLD_DARK } else { ROW };
+                    let stroke = if selected { Stroke::new(1.5, GOLD) } else { Stroke::new(1.0, Color32::from_rgb(43, 48, 57)) };
+                    let glyph = match &item.kind {
+                        MenuItemKind::Submenu(_) => ">",
+                        MenuItemKind::Action(_) if item.name == "Back to previous menu" => "<",
+                        MenuItemKind::Action(_) => "GO",
+                        MenuItemKind::Setting { .. } => "EDIT",
+                        MenuItemKind::Toggle { .. } => "SET",
+                        MenuItemKind::Colours { .. } => "CLR",
+                        MenuItemKind::Locations { .. } => "LOC",
+                    };
+                    let card = Frame::new().fill(fill).stroke(stroke).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(12, 8));
+                    let response = card.show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.set_min_height(42.0);
+                        ui.horizontal(|ui| {
+                            ui.add_sized([42.0, 32.0], egui::Label::new(RichText::new(glyph).size(if glyph.len() > 1 { 9.0 } else { 19.0 }).strong().color(if selected { GOLD_LIGHT } else { MUTED })).halign(egui::Align::Center));
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&item.name).size(14.0).strong().color(TEXT));
+                                let detail = item.description.as_deref().unwrap_or_else(|| match &item.kind {
+                                    MenuItemKind::Submenu(_) => "OPEN SECTION",
+                                    MenuItemKind::Action(_) => "RUN ACTION",
+                                    MenuItemKind::Setting { .. } => "EDIT SETTING",
+                                    MenuItemKind::Toggle { .. } => "TOGGLE OPTION",
+                                    MenuItemKind::Colours { .. } | MenuItemKind::Locations { .. } => "CHOOSE VALUE",
+                                });
+                                ui.label(RichText::new(detail).size(9.0).strong().color(if selected { GOLD_LIGHT } else { MUTED }));
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(RichText::new(if matches!(&item.kind, MenuItemKind::Submenu(_)) { "›" } else { "" }).size(22.0).color(GOLD_LIGHT));
+                            });
+                        });
+                    }).response.interact(egui::Sense::click());
+                    if selected && self.focus_selected_item {
+                        response.request_focus();
+                        self.focus_selected_item = false;
+                    }
+                    if response.hovered() { self.current_index = index; }
+                    if response.clicked() { self.current_index = index; activated = Some(index); }
+                    ui.add_space(6.0);
+                }
+            });
+
+            ui.add_space(4.0);
+            Frame::new().fill(PANEL).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&self.status).size(11.0).color(TEXT));
+                });
+                ui.label(RichText::new("↑ ↓ Move    ENTER Select    ESC Back").size(9.0).color(MUTED));
+            });
+
+            if let Some(rect) = outer {
+                if ctx.input(|input| input.viewport().close_requested()) {
+                    let _ = self.window_state.save();
+                }
+                let _ = rect;
+            }
+        });
+        if let Some(index) = activated { self.current_index = index; self.activate_current(); }
+        self.draw_popup(&ctx);
+        ctx.request_repaint_after(Duration::from_millis(35));
+    }
+}
+
+impl Drop for SdToolApp {
+    fn drop(&mut self) { let _ = self.window_state.save(); }
+}
+
+pub fn configure_theme(ctx: &egui::Context) {
+    let mut visuals = egui::Visuals::dark();
+    visuals.panel_fill = BG;
+    visuals.window_fill = PANEL;
+    visuals.extreme_bg_color = Color32::from_rgb(15, 17, 21);
+    visuals.faint_bg_color = PANEL;
+    visuals.selection.bg_fill = GOLD;
+    visuals.selection.stroke = Stroke::new(1.0, GOLD_LIGHT);
+    visuals.widgets.noninteractive.bg_fill = PANEL;
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
+    visuals.widgets.inactive.bg_fill = ROW;
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
+    visuals.widgets.hovered.bg_fill = ROW_HOVER;
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, GOLD_LIGHT);
+    visuals.widgets.active.bg_fill = GOLD_DARK;
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0, GOLD_LIGHT);
+    visuals.window_stroke = Stroke::new(1.0, GOLD_DARK);
+    ctx.set_visuals(visuals);
+    let mut style = (*ctx.style_of(egui::Theme::Dark)).clone();
+    style.spacing.item_spacing = Vec2::new(8.0, 5.0);
+    ctx.set_style_of(egui::Theme::Dark, style);
+}
+
+fn sanitize_input(s: &str, max_len: usize) -> String {
+    let value: String = s.chars().filter(|ch| matches!(ch, '\n' | '\t' | '\r') || !ch.is_control()).collect();
+    let value = value.trim();
+    if value.len() > max_len { value[..max_len].to_string() } else { value.to_string() }
+}
