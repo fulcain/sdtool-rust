@@ -112,7 +112,12 @@ fn register_all(manager: &mut HotkeyManager, keybinds: &Keybinds, settings: &Set
         let binding = keybinds.get("focus_app").and_then(|v| v.as_deref()).filter(|s| !s.is_empty()).unwrap_or("Ctrl+Shift+Space");
         if hotkeys::validate_keybind(binding) {
             let tx = events.clone();
-            let _ = manager.register(binding, move || { let _ = tx.send(HotkeyEvent::Focus); });
+            let _ = manager.register(binding, move || {
+                // Restore and raise immediately on the hotkey thread. A minimized
+                // egui viewport may not repaint to drain the event channel yet.
+                crate::focus::bring_own_window_to_front();
+                let _ = tx.send(HotkeyEvent::Focus);
+            });
         }
     }
 

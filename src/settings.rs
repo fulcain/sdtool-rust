@@ -196,6 +196,10 @@ impl Settings {
         }
     }
 
+    pub fn get_bool_or(&self, key: &str, default: bool) -> bool {
+        if self.contains(key) { self.get_bool(key) } else { default }
+    }
+
     pub fn insert(&mut self, key: impl Into<String>, value: serde_json::Value) {
         self.inner.insert(key.into(), value);
     }

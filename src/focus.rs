@@ -211,15 +211,21 @@ pub fn bring_own_window_to_front() -> bool {
     }
     unsafe {
         if IsIconic(hwnd) != 0 {
-            ShowWindowAsync(hwnd, SW_RESTORE);
+            ShowWindow(hwnd, SW_RESTORE);
         }
-        // Raise above every other window, then drop back to the normal
-        // Z-order band so other topmost apps keep their place.
-        SetWindowPos(hwnd, HWND_TOPMOST as HWND, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-        SetWindowPos(hwnd, HWND_NOTOPMOST as HWND, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-        SetForegroundWindow(hwnd);
+        // Match Electron's `show(); focus(); moveTop()` behavior. HWND_TOP only
+        // raises within the current z-order band, while HWND_TOPMOST puts the
+        // overlay above normal windows across every monitor.
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        BringWindowToTop(hwnd);
     }
     let _ = focus_window(hwnd);
+    unsafe {
+        // Reassert the topmost band after foreground activation; Windows may
+        // reorder windows while the minimized window is being restored.
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        BringWindowToTop(hwnd);
+    }
     true
 }
 

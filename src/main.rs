@@ -65,6 +65,11 @@ fn run() -> AppResult<()> {
             .with_icon(icon_data)
             .with_inner_size([width, height])
             .with_min_inner_size([460.0, 540.0])
+            .with_window_level(if settings.get_bool_or("always_on_top", true) {
+                egui::WindowLevel::AlwaysOnTop
+            } else {
+                egui::WindowLevel::Normal
+            })
             .with_position(position),
         renderer: eframe::Renderer::Glow,
         ..Default::default()

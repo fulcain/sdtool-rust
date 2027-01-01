@@ -727,6 +727,7 @@ extern "system" {
     pub fn SendMessageW(hwnd: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM) -> LRESULT;
     pub fn GetForegroundWindow() -> HWND;
     pub fn SetForegroundWindow(hwnd: HWND) -> BOOL;
+    pub fn BringWindowToTop(hwnd: HWND) -> BOOL;
     pub fn IsWindow(hwnd: HWND) -> BOOL;
     pub fn IsWindowVisible(hwnd: HWND) -> BOOL;
     pub fn IsIconic(hwnd: HWND) -> BOOL;

@@ -21,6 +21,56 @@ const GOLD_DARK: Color32 = Color32::from_rgb(66, 52, 25);
 const TEXT: Color32 = Color32::from_rgb(242, 240, 231);
 const MUTED: Color32 = Color32::from_rgb(157, 162, 170);
 
+fn menu_item_icon(item: &MenuItem) -> ferricons::Icon {
+    use ferricons::icons;
+
+    let name = item.icon.as_str();
+    if name.contains("eye-slash") || name.contains("toggle-off") { return icons::EYE_OFF; }
+    if name.contains("eye") || name.contains("toggle-on") { return icons::EYE; }
+    if name.contains("car") { return icons::CAR; }
+    if name.contains("user") || name.contains("person") { return icons::USER; }
+    if name.contains("handcuff") || name.contains("shield") { return icons::SHIELD; }
+    if name.contains("traffic") || name.contains("road") || name.contains("barrier") { return icons::ROUTE; }
+    if name.contains("wine") { return icons::WINE; }
+    if name.contains("link") { return icons::LINK; }
+    if name.contains("radio") || name.contains("walkie") || name.contains("microphone") { return icons::RADIO; }
+    if name.contains("terminal") { return icons::LIST; }
+    if name.contains("helicopter") || name.contains("plane") { return icons::PLANE; }
+    if name.contains("keyboard") { return icons::KEYBOARD; }
+    if name.contains("gear") || name.contains("cog") { return icons::SETTINGS; }
+    if name.contains("file-import") { return icons::FOLDER; }
+    if name.contains("file-export") { return icons::SAVE; }
+    if name.contains("sliders") { return icons::SLIDERS; }
+    if name.contains("info") { return icons::INFO; }
+    if name.contains("thumbtack") || name.contains("pin") { return icons::PIN; }
+    if name.contains("bullhorn") { return icons::MEGAPHONE; }
+    if name.contains("location") || name.contains("map") { return icons::MAP_PIN; }
+    if name.contains("medical") || name.contains("hospital") || name.contains("heart") { return icons::HEART_PULSE; }
+    if name.contains("wrench") || name.contains("screwdriver") { return icons::WRENCH; }
+    if name.contains("trash") { return icons::TRASH; }
+    if name.contains("check") { return icons::CHECK; }
+    if name.contains("plus") || name.contains("add") { return icons::PLUS; }
+    if name.contains("ticket") { return icons::TICKET; }
+    if name.contains("clock") { return icons::CLOCK; }
+    if name.contains("crosshair") || name.contains("crosshairs") { return icons::CROSSHAIR; }
+    if name.contains("gauge") { return icons::GAUGE; }
+    if name.contains("palette") || name.contains("spray") || name.contains("paint") { return icons::PALETTE; }
+    if name.contains("edit") || name.contains("pen") { return icons::EDIT; }
+    if name.contains("lock") { return icons::LOCK; }
+    if name.contains("briefcase") || name.contains("suitcase") { return icons::BRIEFCASE; }
+    if name.contains("truck") { return icons::TRUCK; }
+    if name.contains("arrow-left") || item.name == "Back to previous menu" { return icons::ARROW_LEFT; }
+
+    match &item.kind {
+        MenuItemKind::Submenu(_) => icons::GRID,
+        MenuItemKind::Action(_) => icons::PLAY,
+        MenuItemKind::Setting { .. } => icons::SLIDERS,
+        MenuItemKind::Toggle { .. } => icons::EYE,
+        MenuItemKind::Colours { .. } => icons::PALETTE,
+        MenuItemKind::Locations { .. } => icons::MAP_PIN,
+    }
+}
+
 enum Popup {
     Input { title: String, setting: String, value: String },
     Keybind { id: String, modifier: String, key: String },
@@ -58,6 +108,7 @@ pub struct SdToolApp {
     hotkeys: HotkeyService,
     popup: Option<Popup>,
     icon_applied: bool,
+    applied_always_on_top: bool,
     logo: egui::TextureHandle,
 }
 
@@ -79,12 +130,14 @@ impl SdToolApp {
         );
         let (hotkeys, status) = HotkeyService::start(keybinds.clone(), settings.clone(), hotkey_tx.clone());
         let menu_model = menu_model::MenuModel::generate(&settings, &keybinds);
+        let applied_always_on_top = settings.get_bool_or("always_on_top", true);
         Self {
             settings, keybinds, _sib: sib, window_state, menu_model,
             menu_stack: Vec::new(), menu_path: Vec::new(), current_index: 0,
             focus_selected_item: false, scroll_to_selected: true,
             in_progress: false, status, status_tx, status_rx,
-            hotkey_tx, hotkey_rx, hotkeys, popup: None, icon_applied: false, logo,
+            hotkey_tx, hotkey_rx, hotkeys, popup: None, icon_applied: false,
+            applied_always_on_top, logo,
         }
     }
 
@@ -254,7 +307,7 @@ impl SdToolApp {
                     break;
                 }
                 Action::ToggleSetting { setting } => {
-                    let enabled = !self.settings.get_bool(&setting);
+                    let enabled = !self.settings.get_bool_or(&setting, setting == "always_on_top");
                     self.settings.insert(setting, serde_json::Value::Bool(enabled));
                     settings_changed = true;
                 }
@@ -574,7 +627,12 @@ impl SdToolApp {
                 HotkeyEvent::Navigate(key) => self.navigate(&key),
                 HotkeyEvent::Command(command) => self.run_command(command),
                 HotkeyEvent::Focus => {
-                    focus::bring_own_window_to_front();
+                    let level = if self.settings.get_bool_or("always_on_top", true) {
+                        egui::WindowLevel::AlwaysOnTop
+                    } else {
+                        egui::WindowLevel::Normal
+                    };
+                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(level));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                     self.focus_selected_item = self.popup.is_none();
@@ -614,6 +672,16 @@ impl App for SdToolApp {
             self.icon_applied = true;
         }
         self.handle_events(&ctx);
+        let always_on_top = self.settings.get_bool_or("always_on_top", true);
+        if always_on_top != self.applied_always_on_top {
+            let level = if always_on_top {
+                egui::WindowLevel::AlwaysOnTop
+            } else {
+                egui::WindowLevel::Normal
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(level));
+            self.applied_always_on_top = always_on_top;
+        }
         let keyboard = ctx.input(|input| {
             if input.modifiers != egui::Modifiers::NONE { return None; }
             if input.key_pressed(Key::ArrowUp) { Some("Up") }
@@ -660,21 +728,14 @@ impl App for SdToolApp {
                     let selected = index == self.current_index;
                     let fill = if selected { GOLD_DARK } else { ROW };
                     let stroke = if selected { Stroke::new(1.5, GOLD) } else { Stroke::new(1.0, Color32::from_rgb(43, 48, 57)) };
-                    let glyph = match &item.kind {
-                        MenuItemKind::Submenu(_) => ">",
-                        MenuItemKind::Action(_) if item.name == "Back to previous menu" => "<",
-                        MenuItemKind::Action(_) => "GO",
-                        MenuItemKind::Setting { .. } => "EDIT",
-                        MenuItemKind::Toggle { .. } => "SET",
-                        MenuItemKind::Colours { .. } => "CLR",
-                        MenuItemKind::Locations { .. } => "LOC",
-                    };
+                    let icon = menu_item_icon(item);
                     let card = Frame::new().fill(fill).stroke(stroke).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(12, 8));
                     let response = card.show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         ui.set_min_height(42.0);
                         ui.horizontal(|ui| {
-                            ui.add_sized([42.0, 32.0], egui::Label::new(RichText::new(glyph).size(if glyph.len() > 1 { 9.0 } else { 19.0 }).strong().color(if selected { GOLD_LIGHT } else { MUTED })).halign(egui::Align::Center));
+                            let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(32.0), egui::Sense::hover());
+                            icon.paint(ui.painter(), icon_rect.shrink(5.0), if selected { GOLD_LIGHT } else { MUTED });
                             ui.vertical(|ui| {
                                 ui.label(RichText::new(&item.name).size(14.0).strong().color(TEXT));
                                 let detail = item.description.as_deref().unwrap_or_else(|| match &item.kind {

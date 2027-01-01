@@ -240,8 +240,8 @@ impl MenuModel {
         for (label, key) in MAIN_MENU_KEYS {
             let enabled = menu_enabled(settings, key);
             let mut item = MenuItem::action(
-                if enabled { "fa-solid fa-toggle-on" } else { "fa-solid fa-toggle-off" },
-                format!("{} {}", if enabled { '✓' } else { '✗' }, label),
+                if enabled { "fa-solid fa-eye" } else { "fa-solid fa-eye-slash" },
+                *label,
                 vec![Action::ToggleMenu { key: key.to_string() }],
             );
             item.description = Some(if enabled { "ON - select to turn off".to_string() } else { "OFF - select to turn on".to_string() });
@@ -251,6 +251,20 @@ impl MenuModel {
             "fa-solid fa-gear",
             "Settings",
             vec![
+                {
+                    let enabled = settings.get_bool_or("always_on_top", true);
+                    let mut item = MenuItem::action(
+                        "fa-solid fa-thumbtack",
+                        "Always on Top",
+                        vec![Action::ToggleSetting { setting: "always_on_top".to_string() }],
+                    );
+                    item.description = Some(if enabled {
+                        "ON - select to turn off".to_string()
+                    } else {
+                        "OFF - select to turn on".to_string()
+                    });
+                    item
+                },
                 MenuItem::submenu(
                     "fa-solid fa-file-import",
                     "Import / Export Settings",

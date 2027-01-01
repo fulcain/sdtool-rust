@@ -21,6 +21,7 @@ time = { version = "0.3", features = ["formatting", "local-offset"] }
 # Native immediate-mode UI; the glow renderer keeps the Windows desktop build
 # independent of a bundled browser runtime.
 eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow"] }
+ferricons = "1.0.0"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rfd = "0.18"
 

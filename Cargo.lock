@@ -521,6 +521,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferricons"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9aa891efbb146789d5d3d0c99b51cb1c2b4e5b2e17a473098936a8cee87eae2"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1668,6 +1677,7 @@ name = "sdtool"
 version = "3.0.1"
 dependencies = [
  "eframe",
+ "ferricons",
  "image",
  "rfd",
  "serde",
