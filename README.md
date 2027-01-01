@@ -2,6 +2,20 @@
 
 SD Tool is a Windows desktop helper for LSSD roleplay. This repository contains the native Rust application.
 
+## Rust v3 vs. Electron v2.1.2
+
+The Rust rewrite keeps SD Tool's core roleplay tools while removing the Electron browser runtime from the app.
+
+| | Rust v3 | Electron v2.1.2 |
+|---|---|---|
+| App runtime | Native Windows app built in Rust | Electron app using Chromium and Node.js |
+| Storage | Standalone `sdtool.exe`: 5.62 MiB | Installer: 107.64 MiB; extracted app folder: 376.22 MiB |
+| Startup and memory | Avoids starting Chromium, so it has less runtime overhead and is designed to start quickly and use less idle memory | Starts an Electron/Chromium runtime alongside the app |
+| Controls | Native global hotkeys, keyboard input, and window focus handling | Electron UI with native input support |
+| User data | Reuses the existing `%APPDATA%\sdtool` settings and supports JSON backup import/export | Stores settings in the same user profile |
+
+These sizes come from the current Rust release executable and the archived Electron v2.1.2 build in `old-sd-tool/dist`. The standalone Rust executable is about 67× smaller than the extracted Electron app folder. The Electron installer and Rust executable are different artifact types, so their sizes are listed separately. Startup and memory comparisons are architectural expectations; no controlled side-by-side benchmark has been run.
+
 ## Credits
 
 The original SD Tool and its Electron application were developed by **Xylum**. The Rust version is maintained and updated by **[@fulcain](https://github.com/fulcain)**. This version continues the original project and preserves credit to its original developer.
