@@ -78,6 +78,9 @@ enum Popup {
     AddKeybind { name: String, command: String },
     EditKeybind { id: String, name: String, command: String },
     DeleteKeybind { id: String, is_builtin: bool },
+    AddDepartmentRadio { name: String, command: String },
+    EditDepartmentRadio { id: String, name: String, command: String },
+    DeleteDepartmentRadio { id: String, is_builtin: bool },
     About,
 }
 
@@ -87,6 +90,9 @@ enum PopupResult {
     SaveNewKeybind { name: String, command: String },
     SaveEditedKeybind { id: String, name: String, command: String },
     DeleteKeybind { id: String, is_builtin: bool },
+    SaveNewDepartmentRadio { name: String, command: String },
+    SaveEditedDepartmentRadio { id: String, name: String, command: String },
+    DeleteDepartmentRadio { id: String, is_builtin: bool },
 }
 
 pub struct SdToolApp {
@@ -312,6 +318,21 @@ impl SdToolApp {
                     self.popup = Some(Popup::DeleteKeybind { id: keybind_id, is_builtin });
                     break;
                 }
+                Action::AddDepartmentRadio => {
+                    self.popup = Some(Popup::AddDepartmentRadio { name: String::new(), command: String::new() });
+                    break;
+                }
+                Action::EditDepartmentRadio { call_id, .. } => {
+                    match menu_model::department_radio_current(&self.settings, &call_id) {
+                        Some((name, command)) => self.popup = Some(Popup::EditDepartmentRadio { id: call_id, name, command }),
+                        None => self.status = "Department radio item was not found".to_string(),
+                    }
+                    break;
+                }
+                Action::DeleteDepartmentRadio { call_id, is_builtin } => {
+                    self.popup = Some(Popup::DeleteDepartmentRadio { id: call_id, is_builtin });
+                    break;
+                }
                 Action::ToggleSetting { setting } => {
                     let enabled = !self.settings.get_bool_or(&setting, setting == "always_on_top");
                     self.settings.insert(setting, serde_json::Value::Bool(enabled));
@@ -486,6 +507,71 @@ impl SdToolApp {
                 self.refresh_menu();
                 self.restart_hotkeys();
             }
+            PopupResult::SaveNewDepartmentRadio { name, command } => {
+                let name = sanitize_input(&name, 100);
+                let command = sanitize_input(&command, 1000);
+                if name.trim().is_empty() || command.trim().is_empty() {
+                    self.status = "Enter both a name and a radio call".to_string();
+                    return;
+                }
+                let timestamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos();
+                let id = format!("custom_{timestamp}");
+                let custom = self.settings.inner.entry("custom_department_radio".to_string())
+                    .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                if !custom.is_array() { *custom = serde_json::Value::Array(Vec::new()); }
+                custom.as_array_mut().unwrap().push(serde_json::json!({
+                    "id": id,
+                    "name": name,
+                    "command": command,
+                }));
+                self.save_settings();
+                self.refresh_menu();
+                self.status = "Department radio item added".to_string();
+            }
+            PopupResult::SaveEditedDepartmentRadio { id, name, command } => {
+                let name = sanitize_input(&name, 100);
+                let command = sanitize_input(&command, 1000);
+                if name.trim().is_empty() || command.trim().is_empty() {
+                    self.status = "Enter both a name and a radio call".to_string();
+                    return;
+                }
+                let custom = self.settings.inner.entry("custom_department_radio".to_string())
+                    .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                if !custom.is_array() { *custom = serde_json::Value::Array(Vec::new()); }
+                let items = custom.as_array_mut().unwrap();
+                if let Some(entry) = items.iter_mut().find(|item| item.get("id").and_then(|value| value.as_str()) == Some(id.as_str())) {
+                    entry["name"] = serde_json::Value::String(name);
+                    entry["command"] = serde_json::Value::String(command);
+                } else {
+                    items.push(serde_json::json!({
+                        "id": id,
+                        "name": name,
+                        "command": command,
+                    }));
+                }
+                self.save_settings();
+                self.refresh_menu();
+                self.status = "Department radio item updated".to_string();
+            }
+            PopupResult::DeleteDepartmentRadio { id, is_builtin } => {
+                if is_builtin {
+                    let deleted = self.settings.inner.entry("deleted_department_radio".to_string())
+                        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                    if !deleted.is_array() { *deleted = serde_json::Value::Array(Vec::new()); }
+                    if !deleted.as_array().unwrap().iter().any(|item| item.as_str() == Some(id.as_str())) {
+                        deleted.as_array_mut().unwrap().push(serde_json::Value::String(id.clone()));
+                    }
+                }
+                if let Some(custom) = self.settings.get_mut("custom_department_radio").and_then(|value| value.as_array_mut()) {
+                    custom.retain(|item| item.get("id").and_then(|value| value.as_str()) != Some(id.as_str()));
+                }
+                self.save_settings();
+                self.refresh_menu();
+                self.status = "Department radio item deleted".to_string();
+            }
         }
     }
 
@@ -499,6 +585,9 @@ impl SdToolApp {
             Popup::AddKeybind { .. } => "Add Custom Keybind".to_string(),
             Popup::EditKeybind { .. } => "Edit Custom Keybind".to_string(),
             Popup::DeleteKeybind { id, .. } => format!("Delete keybind · {id}"),
+            Popup::AddDepartmentRadio { .. } => "Add Department Radio Item".to_string(),
+            Popup::EditDepartmentRadio { .. } => "Edit Department Radio Item".to_string(),
+            Popup::DeleteDepartmentRadio { .. } => "Delete Department Radio Item".to_string(),
             Popup::About => "About SD Tool".to_string(),
         };
         egui::Window::new(title)
@@ -598,6 +687,48 @@ impl SdToolApp {
                         }
                     });
                 }
+                Popup::AddDepartmentRadio { name, command } => {
+                    ui.label("Choose a name and the radio call this item sends.");
+                    ui.add_space(8.0);
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(6.0);
+                    ui.label("Radio call");
+                    ui.add(egui::TextEdit::singleline(command).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!name.trim().is_empty() && !command.trim().is_empty(), egui::Button::new("Add item").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::SaveNewDepartmentRadio { name: name.clone(), command: command.clone() }));
+                        }
+                    });
+                }
+                Popup::EditDepartmentRadio { id, name, command } => {
+                    ui.label("Update the item name and the radio call it sends.");
+                    ui.add_space(8.0);
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(6.0);
+                    ui.label("Radio call");
+                    ui.add(egui::TextEdit::singleline(command).desired_width(340.0).margin(Margin::symmetric(12, 9)));
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add_enabled(!name.trim().is_empty() && !command.trim().is_empty(), egui::Button::new("Save changes").fill(GOLD).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::SaveEditedDepartmentRadio { id: id.clone(), name: name.clone(), command: command.clone() }));
+                        }
+                    });
+                }
+                Popup::DeleteDepartmentRadio { id, is_builtin } => {
+                    ui.label("Remove this item from the Department Radio menu?");
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() { result = Some(None); }
+                        if ui.add(egui::Button::new("Delete").fill(Color32::from_rgb(151, 57, 53)).stroke(Stroke::NONE)).clicked() {
+                            result = Some(Some(PopupResult::DeleteDepartmentRadio { id: id.clone(), is_builtin: *is_builtin }));
+                        }
+                    });
+                }
                 Popup::About => {
                     ui.vertical_centered(|ui| {
                         ui.add(egui::Image::new((self.logo.id(), Vec2::splat(68.0))).corner_radius(CornerRadius::same(10)));
@@ -660,7 +791,7 @@ impl SdToolApp {
         let count = self.current_menu().len();
         if count == 0 { return; }
         match direction {
-            "Up" => self.current_index = self.current_index.saturating_sub(1),
+            "Up" => self.current_index = if self.current_index == 0 { count - 1 } else { self.current_index - 1 },
             "Down" => self.current_index = (self.current_index + 1) % count,
             "Back" => { self.go_back(); return; }
             "Enter" => { self.activate_current(); return; }

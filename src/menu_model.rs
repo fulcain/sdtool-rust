@@ -186,11 +186,6 @@ impl MenuModel {
             "Breathalyzer",
             menu_breathalyzer(),
         ));
-        procedure.push(MenuItem::submenu(
-            "fa-solid fa-handcuffs",
-            "Arrest",
-            menu_arrest(),
-        ));
         procedure.push(MenuItem::action(
             "fa-solid fa-bullhorn",
             "Miranda",
@@ -320,9 +315,11 @@ impl MenuModel {
                 }
             })
             .collect();
-        if let Some(pos) = filtered.iter().position(|item| item.name == "Settings") {
-            let settings_item = filtered.remove(pos);
-            filtered.push(settings_item);
+        for name in ["Settings", "About SD Tool"] {
+            if let Some(pos) = filtered.iter().position(|item| item.name == name) {
+                let moved = filtered.remove(pos);
+                filtered.push(moved);
+            }
         }
 
         Self { top_level: filtered }
@@ -524,16 +521,6 @@ fn menu_breathalyzer() -> Vec<MenuItem> {
         MenuItem::action("1", "Take breathalyzer from cruiser", vec![Action::Send("/me takes a breathalyzer kit from the cruiser and pops the white cap off".to_string())]),
         MenuItem::action("2", "Hold breathalyzer in drivers mouth", vec![Action::Send("/me holds the breathalyzer to your mouth".to_string())]),
         MenuItem::action("3", "Look at the reading", vec![Action::Send("/me examines the breathalyzer reading".to_string())]),
-    ]
-}
-
-fn menu_arrest() -> Vec<MenuItem> {
-    vec![
-        MenuItem::action("1", "Attempt to cuff", vec![Action::Send("/melow grabs a pair of cuffs from {their} belt and attempts to put them around your wrists".to_string())]),
-        MenuItem::action("2", "Attempt to hold cuffs", vec![Action::Send("/melow attempts to take hold of you by the cuffs".to_string())]),
-        MenuItem::action("3", "Attempt to frisk", vec![Action::Send("/melow attempts to search you thoroughly from head to toe".to_string())]),
-        MenuItem::action("4", "ID located?", vec![Action::Send("/dolow Did I find any ID during my search?".to_string())]),
-        MenuItem::action("5", "Looks at the ID and puts it back", vec![Action::Send("/melow takes a look at your ID and then puts it back".to_string())]),
     ]
 }
 
@@ -757,6 +744,46 @@ fn menu_bls(settings: &Settings) -> MenuItem {
     MenuItem::submenu("fa-solid fa-suitcase-medical", "BLS Kit", bls_menu)
 }
 
+const DEPARTMENT_RADIO_BUILTINS: &[(&str, &str, &str, &str)] = &[
+    ("builtin_1015", "fa-solid fa-user-lock", "Notify of 10-15's enroute", "/deplow SD to DOC, enroute with {num}x 10-15{num_s}, eta {eta} minute{eta_s}, able to receive?"),
+    ("builtin_pursuit_pd", "fa-solid fa-car", "Pursuit Entering PD Juro", "/deplow SD to PD, pursuit entering your jurisdiction, code 4"),
+    ("builtin_pursuit_pd_air", "fa-solid fa-helicopter", "Pursuit entering PD Juro", "/deplow SD to PD, pursuit entering your jurisdiction, with Alpha above, code 4"),
+    ("builtin_pursuit_pd_code3", "fa-solid fa-triangle-exclamation", "Pursuit entering PD Juro (Code 3, JTAC 1)", "/deplow SD to PD, pursuit entering your jurisdiction, code 3, JTAC-1"),
+    ("builtin_vehicle_repair", "fa-solid fa-wrench", "Vehicle Repair", "/dep SD to PD, show one unit entering your jurisdiction for vehicle repair"),
+];
+
+fn department_radio_builtin_command(settings: &Settings, id: &str, template: &str) -> String {
+    if id == "builtin_1015" {
+        let num = settings.get_str("department_num_1015");
+        let eta = settings.get_str("department_eta_1015");
+        let num_s = if num != "1" { "s" } else { "" };
+        let eta_s = if eta != "1" { "s" } else { "" };
+        template
+            .replace("{num}", &num)
+            .replace("{num_s}", num_s)
+            .replace("{eta}", &eta)
+            .replace("{eta_s}", eta_s)
+    } else {
+        template.to_string()
+    }
+}
+
+pub fn department_radio_current(settings: &Settings, id: &str) -> Option<(String, String)> {
+    if let Some(entry) = settings.get("custom_department_radio").and_then(|v| v.as_array())
+        .and_then(|items| items.iter().find(|item| item.get("id").and_then(|v| v.as_str()) == Some(id)))
+    {
+        return Some((
+            entry.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            entry.get("command").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        ));
+    }
+    DEPARTMENT_RADIO_BUILTINS.iter()
+        .find(|(builtin_id, _, _, _)| *builtin_id == id)
+        .map(|(builtin_id, _, name, template)| {
+            (name.to_string(), department_radio_builtin_command(settings, builtin_id, template))
+        })
+}
+
 fn menu_department_radio(settings: &Settings) -> Vec<MenuItem> {
     let mut m = Vec::new();
     m.push(MenuItem::setting(
@@ -771,46 +798,50 @@ fn menu_department_radio(settings: &Settings) -> Vec<MenuItem> {
         "department_eta_1015",
         Some(settings.get_str("department_eta_1015")),
     ));
-    let num = settings.get_str("department_num_1015");
-    let eta = settings.get_str("department_eta_1015");
-    let num_s = if num != "1" { "s" } else { "" };
-    let eta_s = if eta != "1" { "s" } else { "" };
+    let deleted: Vec<String> = settings.get("deleted_department_radio").and_then(|v| v.as_array())
+        .map(|items| items.iter().filter_map(|item| item.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+
+    for (id, icon, default_name, template) in DEPARTMENT_RADIO_BUILTINS {
+        if deleted.iter().any(|item| item == id) {
+            continue;
+        }
+        let (name, command) = department_radio_current(settings, id)
+            .unwrap_or_else(|| (default_name.to_string(), department_radio_builtin_command(settings, id, template)));
+        let mut actions = Vec::new();
+        if *id == "builtin_1015" || id.starts_with("builtin_pursuit") {
+            actions.push(Action::Required(vec!["department_num_1015".to_string(), "department_eta_1015".to_string()]));
+        }
+        actions.push(Action::Send(command));
+        let children = vec![
+            MenuItem::action("fa-solid fa-paper-plane", "Send Radio Call", actions),
+            MenuItem::action("fa-solid fa-pen-to-square", "Edit Item", vec![Action::EditDepartmentRadio { call_id: id.to_string(), is_builtin: true }]),
+            MenuItem::action("fa-solid fa-trash", "Delete Item", vec![Action::DeleteDepartmentRadio { call_id: id.to_string(), is_builtin: true }]),
+        ];
+        m.push(MenuItem::submenu(*icon, name, children));
+    }
+
+    if let Some(custom) = settings.get("custom_department_radio").and_then(|v| v.as_array()) {
+        for item in custom {
+            let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if !id.starts_with("custom_") {
+                continue;
+            }
+            let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let command = item.get("command").and_then(|v| v.as_str()).unwrap_or("");
+            let children = vec![
+                MenuItem::action("fa-solid fa-paper-plane", "Send Radio Call", vec![Action::Send(command.to_string())]),
+                MenuItem::action("fa-solid fa-pen-to-square", "Edit Item", vec![Action::EditDepartmentRadio { call_id: id.to_string(), is_builtin: false }]),
+                MenuItem::action("fa-solid fa-trash", "Delete Item", vec![Action::DeleteDepartmentRadio { call_id: id.to_string(), is_builtin: false }]),
+            ];
+            m.push(MenuItem::submenu("fa-solid fa-walkie-talkie", name, children));
+        }
+    }
+
     m.push(MenuItem::action(
-        "fa-solid fa-user-lock",
-        format!("Notify of 10-15's enroute"),
-        vec![
-            Action::Required(vec!["department_num_1015".to_string(), "department_eta_1015".to_string()]),
-            Action::Send(format!("/deplow SD to DOC, enroute with {}x 10-15{}, eta {} minute{}, able to receive?", num, num_s, eta, eta_s)),
-        ],
-    ));
-    m.push(MenuItem::action(
-        "fa-solid fa-car",
-        "Pursuit Entering PD Juro",
-        vec![
-            Action::Required(vec!["department_num_1015".to_string(), "department_eta_1015".to_string()]),
-            Action::Send("/deplow SD to PD, pursuit entering your jurisdiction, code 4".to_string()),
-        ],
-    ));
-    m.push(MenuItem::action(
-        "fa-solid fa-helicopter",
-        "Pursuit entering PD Juro",
-        vec![
-            Action::Required(vec!["department_num_1015".to_string(), "department_eta_1015".to_string()]),
-            Action::Send("/deplow SD to PD, pursuit entering your jurisdiction, with Alpha above, code 4".to_string()),
-        ],
-    ));
-    m.push(MenuItem::action(
-        "fa-solid fa-triangle-exclamation",
-        "Pursuit entering PD Juro (Code 3, JTAC 1)",
-        vec![
-            Action::Required(vec!["department_num_1015".to_string(), "department_eta_1015".to_string()]),
-            Action::Send("/deplow SD to PD, pursuit entering your jurisdiction, code 3, JTAC-1".to_string()),
-        ],
-    ));
-    m.push(MenuItem::action(
-        "fa-solid fa-wrench",
-        "Vehicle Repair",
-        vec![Action::Send("/dep SD to PD, show one unit entering your jurisdiction for vehicle repair".to_string())],
+        "fa-solid fa-plus",
+        "Add Department Radio Item",
+        vec![Action::AddDepartmentRadio],
     ));
     m
 }
