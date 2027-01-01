@@ -48,6 +48,7 @@ This increments the patch version, builds the app, commits the version update, a
 - Native menu UI with the LSSD color theme and department logo
 - Mouse and keyboard menu navigation, including a visible Back button
 - Configurable global hotkeys and command shortcuts
+- Checks GitHub Releases at startup and shows an in-app link when a newer version is available
 - Saved settings and window position under `%APPDATA%\sdtool`
 - Native Windows keyboard input for in-game commands
 

@@ -12,6 +12,7 @@ mod hotkeys;
 mod input;
 mod menu_model;
 mod settings;
+mod update_check;
 
 use crate::error::{AppError, AppResult};
 use crate::ffi::*;

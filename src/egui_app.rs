@@ -6,6 +6,7 @@ use crate::hotkey_service::{HotkeyEvent, HotkeyService};
 use crate::hotkeys;
 use crate::menu_model::{self, Action, MenuItem, MenuItemKind};
 use crate::settings::{Keybinds, Settings, Sib, WindowState};
+use crate::update_check;
 use eframe::egui::{self, Align, Align2, Color32, CornerRadius, Frame, Key, Layout, Margin, RichText, Stroke, Vec2};
 use eframe::{App, CreationContext};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -109,6 +110,9 @@ pub struct SdToolApp {
     popup: Option<Popup>,
     icon_applied: bool,
     applied_always_on_top: bool,
+    update_rx: Receiver<Option<String>>,
+    available_update: Option<String>,
+    update_notice_dismissed: bool,
     logo: egui::TextureHandle,
 }
 
@@ -131,13 +135,15 @@ impl SdToolApp {
         let (hotkeys, status) = HotkeyService::start(keybinds.clone(), settings.clone(), hotkey_tx.clone());
         let menu_model = menu_model::MenuModel::generate(&settings, &keybinds);
         let applied_always_on_top = settings.get_bool_or("always_on_top", true);
+        let update_rx = update_check::start();
         Self {
             settings, keybinds, _sib: sib, window_state, menu_model,
             menu_stack: Vec::new(), menu_path: Vec::new(), current_index: 0,
             focus_selected_item: false, scroll_to_selected: true,
             in_progress: false, status, status_tx, status_rx,
             hotkey_tx, hotkey_rx, hotkeys, popup: None, icon_applied: false,
-            applied_always_on_top, logo,
+            applied_always_on_top, update_rx, available_update: None,
+            update_notice_dismissed: false, logo,
         }
     }
 
@@ -672,6 +678,11 @@ impl App for SdToolApp {
             self.icon_applied = true;
         }
         self.handle_events(&ctx);
+        if self.available_update.is_none() {
+            if let Ok(Some(version)) = self.update_rx.try_recv() {
+                self.available_update = Some(version);
+            }
+        }
         let always_on_top = self.settings.get_bool_or("always_on_top", true);
         if always_on_top != self.applied_always_on_top {
             let level = if always_on_top {
@@ -719,6 +730,29 @@ impl App for SdToolApp {
                     }
                 });
             });
+
+            if let Some(version) = self.available_update.clone() {
+                if !self.update_notice_dismissed {
+                    ui.add_space(10.0);
+                    Frame::new()
+                        .fill(GOLD_DARK)
+                        .stroke(Stroke::new(1.0, GOLD))
+                        .corner_radius(CornerRadius::same(9))
+                        .inner_margin(Margin::symmetric(12, 8))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(format!("UPDATE AVAILABLE · v{version}"))
+                                    .strong().color(GOLD_LIGHT));
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    if ui.small_button("Dismiss").clicked() {
+                                        self.update_notice_dismissed = true;
+                                    }
+                                    ui.hyperlink_to("View release", update_check::RELEASE_URL);
+                                });
+                            });
+                        });
+                }
+            }
 
             ui.add_space(16.0);
 
