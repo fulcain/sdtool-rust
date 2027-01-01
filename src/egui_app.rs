@@ -1,6 +1,7 @@
 use crate::commands::{self, CommandStatus};
 use crate::backup_io;
 use crate::error::AppResult;
+use crate::focus;
 use crate::hotkey_service::{HotkeyEvent, HotkeyService};
 use crate::hotkeys;
 use crate::menu_model::{self, Action, MenuItem, MenuItemKind};
@@ -47,6 +48,7 @@ pub struct SdToolApp {
     menu_path: Vec<String>,
     current_index: usize,
     focus_selected_item: bool,
+    scroll_to_selected: bool,
     in_progress: bool,
     status: String,
     status_tx: Sender<CommandStatus>,
@@ -55,6 +57,7 @@ pub struct SdToolApp {
     hotkey_rx: Receiver<HotkeyEvent>,
     hotkeys: HotkeyService,
     popup: Option<Popup>,
+    icon_applied: bool,
     logo: egui::TextureHandle,
 }
 
@@ -79,9 +82,9 @@ impl SdToolApp {
         Self {
             settings, keybinds, _sib: sib, window_state, menu_model,
             menu_stack: Vec::new(), menu_path: Vec::new(), current_index: 0,
-            focus_selected_item: false,
+            focus_selected_item: false, scroll_to_selected: true,
             in_progress: false, status, status_tx, status_rx,
-            hotkey_tx, hotkey_rx, hotkeys, popup: None, logo,
+            hotkey_tx, hotkey_rx, hotkeys, popup: None, icon_applied: false, logo,
         }
     }
 
@@ -97,6 +100,7 @@ impl SdToolApp {
         if self.menu_stack.pop().is_some() {
             self.menu_path.pop();
             self.current_index = 0;
+            self.scroll_to_selected = true;
         }
     }
 
@@ -105,6 +109,40 @@ impl SdToolApp {
         self.menu_stack.clear();
         self.menu_path.clear();
         self.current_index = 0;
+        self.scroll_to_selected = true;
+    }
+
+    // Rebuild the menu map after a visibility toggle but stay inside
+    // Settings > Main Menu Items, like the original app.
+    fn refresh_menu_in_place(&mut self) {
+        self.menu_model = menu_model::MenuModel::generate(&self.settings, &self.keybinds);
+        let settings_menu = self.menu_model.top_level.iter()
+            .find(|item| item.name == "Settings")
+            .and_then(|item| match &item.kind {
+                MenuItemKind::Submenu(children) => Some(children.clone()),
+                _ => None,
+            });
+        let visibility_menu = settings_menu.as_ref()
+            .and_then(|children| children.iter().find(|item| item.name == "Main Menu Items"))
+            .and_then(|item| match &item.kind {
+                MenuItemKind::Submenu(children) => Some(children.clone()),
+                _ => None,
+            });
+        if let (Some(settings_menu), Some(visibility_menu)) = (settings_menu, visibility_menu) {
+            self.menu_stack = vec![settings_menu, visibility_menu];
+            self.menu_path = vec!["Settings".to_string(), "Main Menu Items".to_string()];
+            let count = self.current_menu().len();
+            if count > 0 {
+                self.current_index = self.current_index.min(count - 1);
+            } else {
+                self.current_index = 0;
+            }
+        } else {
+            self.menu_stack.clear();
+            self.menu_path.clear();
+            self.current_index = 0;
+        }
+        self.scroll_to_selected = true;
     }
 
     fn save_settings(&mut self) {
@@ -127,6 +165,7 @@ impl SdToolApp {
                 self.menu_path.push(item.name);
                 self.menu_stack.push(children);
                 self.current_index = 0;
+                self.scroll_to_selected = true;
             }
             MenuItemKind::Action(actions) => self.run_menu_actions(actions),
             MenuItemKind::Setting { setting } => {
@@ -159,6 +198,7 @@ impl SdToolApp {
         self.menu_stack.push(children);
         self.menu_path.push("Choose value".to_string());
         self.current_index = 0;
+        self.scroll_to_selected = true;
     }
 
     fn run_menu_actions(&mut self, actions: Vec<Action>) {
@@ -217,6 +257,20 @@ impl SdToolApp {
                     let enabled = !self.settings.get_bool(&setting);
                     self.settings.insert(setting, serde_json::Value::Bool(enabled));
                     settings_changed = true;
+                }
+                Action::ToggleMenu { key } => {
+                    let enabled = menu_model::menu_enabled(&self.settings, &key);
+                    let visibility = self.settings.inner
+                        .entry("menu_visibility".to_string())
+                        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+                    if !visibility.is_object() {
+                        *visibility = serde_json::Value::Object(serde_json::Map::new());
+                    }
+                    visibility.as_object_mut().unwrap().insert(key.clone(), serde_json::Value::Bool(!enabled));
+                    self.save_settings();
+                    self.refresh_menu_in_place();
+                    self.status = format!("{} {}", key, if !enabled { "enabled" } else { "disabled" });
+                    break;
                 }
                 _ => {}
             }
@@ -494,10 +548,10 @@ impl SdToolApp {
                     });
                     ui.add_space(14.0);
                     ui.label(RichText::new("Original developer").strong().color(GOLD));
-                    ui.label("Xylum — original SD Tool and Electron application");
+                    ui.label("Xylum - original SD Tool and Electron application");
                     ui.add_space(8.0);
                     ui.label(RichText::new("Rust version maintainer").strong().color(GOLD));
-                    ui.label("@fulcain — maintains and updates this Rust version");
+                    ui.label("@fulcain - maintains and updates this Rust version");
                     ui.add_space(12.0);
                     ui.label(RichText::new("Licensed under MIT").size(10.0).color(MUTED));
                     ui.add_space(12.0);
@@ -520,6 +574,7 @@ impl SdToolApp {
                 HotkeyEvent::Navigate(key) => self.navigate(&key),
                 HotkeyEvent::Command(command) => self.run_command(command),
                 HotkeyEvent::Focus => {
+                    focus::bring_own_window_to_front();
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                     self.focus_selected_item = self.popup.is_none();
@@ -543,16 +598,21 @@ impl SdToolApp {
         match direction {
             "Up" => self.current_index = self.current_index.saturating_sub(1),
             "Down" => self.current_index = (self.current_index + 1) % count,
-            "Back" => self.go_back(),
-            "Enter" => self.activate_current(),
+            "Back" => { self.go_back(); return; }
+            "Enter" => { self.activate_current(); return; }
             _ => {}
         }
+        self.scroll_to_selected = true;
     }
 }
 
 impl App for SdToolApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if !self.icon_applied {
+            focus::apply_taskbar_icon();
+            self.icon_applied = true;
+        }
         self.handle_events(&ctx);
         let keyboard = ctx.input(|input| {
             if input.modifiers != egui::Modifiers::NONE { return None; }
@@ -593,15 +653,6 @@ impl App for SdToolApp {
             });
 
             ui.add_space(16.0);
-            Frame::new().fill(PANEL).corner_radius(CornerRadius::same(12)).inner_margin(Margin::symmetric(14, 10)).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("MENU").size(10.0).strong().color(MUTED));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(if self.in_progress { "BUSY" } else { "READY" }).size(10.0).strong().color(if self.in_progress { GOLD_LIGHT } else { GOLD }));
-                    });
-                });
-            });
-            ui.add_space(8.0);
 
             let items = self.current_menu();
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -643,6 +694,10 @@ impl App for SdToolApp {
                     if selected && self.focus_selected_item {
                         response.request_focus();
                         self.focus_selected_item = false;
+                    }
+                    if selected && self.scroll_to_selected {
+                        response.scroll_to_me(Some(Align::Center));
+                        self.scroll_to_selected = false;
                     }
                     if response.hovered() { self.current_index = index; }
                     if response.clicked() { self.current_index = index; activated = Some(index); }

@@ -95,11 +95,6 @@ impl MenuModel {
 
         // Duty
         let mut duty_menu = Vec::new();
-        duty_menu.push(MenuItem::action(
-            "fa-solid fa-play",
-            "On Duty RP",
-            on_duty_rp_actions(settings),
-        ));
         duty_menu.push(MenuItem::submenu(
             "fa-solid fa-car",
             "Start Watch Under Callsign",
@@ -241,25 +236,43 @@ impl MenuModel {
             menu_hotkeys(settings, keybinds),
         ));
 
+        let mut visibility_menu = Vec::new();
+        for (label, key) in MAIN_MENU_KEYS {
+            let enabled = menu_enabled(settings, key);
+            let mut item = MenuItem::action(
+                if enabled { "fa-solid fa-toggle-on" } else { "fa-solid fa-toggle-off" },
+                format!("{} {}", if enabled { '✓' } else { '✗' }, label),
+                vec![Action::ToggleMenu { key: key.to_string() }],
+            );
+            item.description = Some(if enabled { "ON - select to turn off".to_string() } else { "OFF - select to turn on".to_string() });
+            visibility_menu.push(item);
+        }
         top_level.push(MenuItem::submenu(
             "fa-solid fa-gear",
             "Settings",
-            vec![MenuItem::submenu(
-                "fa-solid fa-file-import",
-                "Import / Export Settings",
-                vec![
-                    MenuItem::action(
-                        "fa-solid fa-file-import",
-                        "Load Settings Backup",
-                        vec![Action::SettingsImportExport { action: "import".to_string() }],
-                    ),
-                    MenuItem::action(
-                        "fa-solid fa-file-export",
-                        "Save Settings Backup",
-                        vec![Action::SettingsImportExport { action: "export".to_string() }],
-                    ),
-                ],
-            )],
+            vec![
+                MenuItem::submenu(
+                    "fa-solid fa-file-import",
+                    "Import / Export Settings",
+                    vec![
+                        MenuItem::action(
+                            "fa-solid fa-file-import",
+                            "Load Settings Backup",
+                            vec![Action::SettingsImportExport { action: "import".to_string() }],
+                        ),
+                        MenuItem::action(
+                            "fa-solid fa-file-export",
+                            "Save Settings Backup",
+                            vec![Action::SettingsImportExport { action: "export".to_string() }],
+                        ),
+                    ],
+                ),
+                MenuItem::submenu(
+                    "fa-solid fa-sliders",
+                    "Main Menu Items",
+                    visibility_menu,
+                ),
+            ],
         ));
 
         top_level.push(MenuItem::action(
@@ -268,8 +281,44 @@ impl MenuModel {
             vec![Action::About],
         ));
 
-        Self { top_level }
+        let mut filtered: Vec<MenuItem> = top_level
+            .into_iter()
+            .filter(|item| {
+                if let Some((_, key)) = MAIN_MENU_KEYS.iter().find(|(label, _)| *label == item.name) {
+                    menu_enabled(settings, key)
+                } else {
+                    true
+                }
+            })
+            .collect();
+        if let Some(pos) = filtered.iter().position(|item| item.name == "Settings") {
+            let settings_item = filtered.remove(pos);
+            filtered.push(settings_item);
+        }
+
+        Self { top_level: filtered }
     }
+}
+
+pub const MAIN_MENU_KEYS: &[(&str, &str)] = &[
+    ("Duty", "duty"),
+    ("Callsigns", "callsigns"),
+    ("DD", "dd"),
+    ("Procedure", "procedure"),
+    ("Scene Management", "scene_management"),
+    ("BLS Kit", "bls"),
+    ("Department Radio", "department_radio"),
+    ("Utilities", "utilities"),
+    ("Flight", "flight"),
+    ("Hotkeys", "hotkeys"),
+];
+
+pub fn menu_enabled(settings: &Settings, key: &str) -> bool {
+    settings
+        .get("menu_visibility")
+        .and_then(|value| value.get(key))
+        .and_then(|value| value.as_bool())
+        != Some(false)
 }
 
 fn callsign_menu(settings: &Settings, mode: &str) -> Vec<MenuItem> {
@@ -301,31 +350,6 @@ fn callsign_menu(settings: &Settings, mode: &str) -> Vec<MenuItem> {
         ));
     }
     items
-}
-
-fn on_duty_rp_actions(settings: &Settings) -> Vec<Action> {
-    let mut actions = Vec::new();
-    let mut had_action = false;
-    for i in 1..=10 {
-        let key = format!("on_duty_{}", i);
-        if let Some(v) = settings.get(&key) {
-            if let Some(s) = v.as_str() {
-                if s.len() > 1 {
-                    actions.push(Action::Send(s.to_string()));
-                    actions.push(Action::Delay(3500));
-                    had_action = true;
-                }
-            }
-        }
-    }
-    if !had_action {
-        actions.push(Action::Required(vec!["on_duty_1".to_string()]));
-        return actions;
-    }
-    actions.push(Action::Send("/time".to_string()));
-    actions.push(Action::Delay(1500));
-    actions.push(Action::SendKey("F1".to_string()));
-    actions
 }
 
 fn join_unit_actions(settings: &Settings) -> Vec<Action> {
@@ -780,44 +804,295 @@ fn menu_utilities() -> Vec<MenuItem> {
     ]
 }
 
-fn menu_flight(settings: &Settings) -> Vec<MenuItem> {
+fn atc_airports(setting: &str) -> Vec<MenuItem> {
+    let icon = "fa-solid fa-location-crosshairs";
     let mut m = Vec::new();
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Departure Location",
-        "atc_departure_location",
-        Some(settings.get_str("atc_departure_location")),
+    for (name, value) in [
+        ("Los Santos International Airport", "LSIA"),
+        ("Sandy Shores Airfield", "KSSA"),
+        ("Grapeseed Airfield", "GA"),
+        ("Cayo Perico", "CAYO"),
+        ("Fort Zancudo", "FZ"),
+        ("Paleto", "Paleto"),
+        ("City Hall", "City Hall"),
+    ] {
+        m.push(MenuItem::action(
+            icon,
+            name,
+            vec![
+                Action::SetSetting { setting: setting.to_string(), value: value.to_string() },
+                Action::NavigateBack,
+            ],
+        ));
+    }
+    m.push(MenuItem::setting(icon, "Custom", setting, None));
+    m
+}
+
+fn atc_runway_pads(setting: &str) -> Vec<MenuItem> {
+    let icon = "fa-solid fa-location-crosshairs";
+    let mut m = Vec::new();
+    for (name, value) in [
+        ("Helipad 1", "Helipad 1"),
+        ("Helipad 2", "Helipad 2"),
+        ("Gov Pad 1", "Gov Pad 1"),
+        ("LSIA:30R", "30R"),
+        ("LSIA:30L", "30L"),
+        ("FZ:30E", "30E"),
+        ("FZ:30W", "30W"),
+        ("KSSA:25R", "25R"),
+        ("KSSA:7L", "7L"),
+        ("CAYO:20E", "20E"),
+        ("CAYO:20W", "20W"),
+    ] {
+        m.push(MenuItem::action(
+            icon,
+            name,
+            vec![
+                Action::SetSetting { setting: setting.to_string(), value: value.to_string() },
+                Action::NavigateBack,
+            ],
+        ));
+    }
+    m.push(MenuItem::setting(icon, "Custom", setting, None));
+    m
+}
+
+fn flight_plan_menu(settings: &Settings) -> Vec<MenuItem> {
+    let mut m = Vec::new();
+    let mut departing_from = MenuItem::submenu(
+        "fa-solid fa-plane-departure",
+        "Departing From Location",
+        atc_airports("atc_departure_location"),
+    );
+    departing_from.description = Some(settings.get_str("atc_departure_location"));
+    m.push(departing_from);
+
+    let mut departing_entity = MenuItem::submenu(
+        "fa-solid fa-plane-departure",
+        "Departing From Runway/Pad",
+        atc_runway_pads("atc_departure_entity"),
+    );
+    departing_entity.description = Some(settings.get_str("atc_departure_entity"));
+    m.push(departing_entity);
+
+    let mut altitude = MenuItem::submenu(
+        "fa-solid fa-gauge",
+        "Altitude",
+        vec![
+            MenuItem::action("fa-solid fa-gauge", "750ft", vec![
+                Action::SetSetting { setting: "atc_altitude".to_string(), value: "750".to_string() },
+                Action::NavigateBack,
+            ]),
+            MenuItem::action("fa-solid fa-gauge", "2000ft", vec![
+                Action::SetSetting { setting: "atc_altitude".to_string(), value: "2000".to_string() },
+                Action::NavigateBack,
+            ]),
+            MenuItem::action("fa-solid fa-gauge", "35000ft", vec![
+                Action::SetSetting { setting: "atc_altitude".to_string(), value: "35000".to_string() },
+                Action::NavigateBack,
+            ]),
+        ],
+    );
+    altitude.description = Some(settings.get_str("atc_altitude"));
+    m.push(altitude);
+
+    let mut heading = MenuItem::submenu(
+        "fa-solid fa-compass",
+        "Heading",
+        vec![
+            MenuItem::action("fa-solid fa-compass", "Northbound", vec![
+                Action::SetSetting { setting: "atc_heading".to_string(), value: "northbound".to_string() },
+                Action::NavigateBack,
+            ]),
+            MenuItem::action("fa-solid fa-compass", "Southbound", vec![
+                Action::SetSetting { setting: "atc_heading".to_string(), value: "southbound".to_string() },
+                Action::NavigateBack,
+            ]),
+            MenuItem::action("fa-solid fa-compass", "Eastbound", vec![
+                Action::SetSetting { setting: "atc_heading".to_string(), value: "eastbound".to_string() },
+                Action::NavigateBack,
+            ]),
+            MenuItem::action("fa-solid fa-compass", "Westbound", vec![
+                Action::SetSetting { setting: "atc_heading".to_string(), value: "westbound".to_string() },
+                Action::NavigateBack,
+            ]),
+        ],
+    );
+    heading.description = Some(settings.get_str("atc_heading"));
+    m.push(heading);
+
+    let mut arriving_location = MenuItem::submenu(
+        "fa-solid fa-plane-arrival",
+        "Arriving to Location",
+        atc_airports("atc_arrival_location"),
+    );
+    arriving_location.description = Some(settings.get_str("atc_arrival_location"));
+    m.push(arriving_location);
+
+    let mut arriving_entity = MenuItem::submenu(
+        "fa-solid fa-plane-arrival",
+        "Arriving on Runway/Pad",
+        atc_runway_pads("atc_arrival_entity"),
+    );
+    arriving_entity.description = Some(settings.get_str("atc_arrival_entity"));
+    m.push(arriving_entity);
+
+    m
+}
+
+fn flight_checks_internal() -> Vec<MenuItem> {
+    vec![
+        MenuItem::action("1", "Check the cabin interior", vec![Action::Send("/melow flicks on the battery switch, engages the circuit breaker and checks the fuel, instruments and lights are all operational".to_string())]),
+        MenuItem::action("2", "Pre engine start", vec![
+            Action::Send("/melow fastens {their} harness, putting on {their} headset".to_string()),
+            Action::Delay(3500),
+            Action::Send("/melow checks all doors are secured, tests the controls and ensures the collective is fully down".to_string()),
+        ]),
+        MenuItem::action("3", "Post engine start", vec![
+            Action::Send("/melow turns on the fuel pump and presses the ignition switch".to_string()),
+            Action::Delay(3500),
+            Action::Send("/dolow Engine tempratures rising".to_string()),
+        ]),
+        MenuItem::action("4", "~10 secs after engine start", vec![Action::Send("/dolow Engine tempratures optimal".to_string())]),
+        MenuItem::action("5", "Shutdown procedure", vec![Action::Send("/melow turns the engine off, disengages the fuel pump and switches off the electronics".to_string())]),
+    ]
+}
+
+fn flight_checks_heli_external() -> Vec<MenuItem> {
+    vec![
+        MenuItem::action("1", "Check the nose section", vec![Action::Send("/melow checks the nose of the helicopter, examining the windshield, air vent and landing light".to_string())]),
+        MenuItem::action("2", "Check the landing gear", vec![Action::Send("/melow checks the landing gear, looking for any signs of damage".to_string())]),
+        MenuItem::action("3", "Check the engine", vec![Action::Send("/melow checks the engine, examining the air intake, fuel lines and overall condition".to_string())]),
+        MenuItem::action("4", "Check the main rotor", vec![Action::Send("/melow checks the main rotor, examining the blades and pitch change boots".to_string())]),
+        MenuItem::action("5", "Check the tail rotor", vec![Action::Send("/melow checks the tail rotor, examining the blades, gearbox oil and rod ends".to_string())]),
+        MenuItem::action("6", "Check the overall condition", vec![Action::Send("/melow checks the overall condition of the aircraft, looking for any visible signs of damage".to_string())]),
+    ]
+}
+
+fn flight_checks_plane_external() -> Vec<MenuItem> {
+    vec![
+        MenuItem::action("1", "Check the nose section", vec![Action::Send("/melow checks the nose of the aircraft, examining the windshield, air vent and landing light".to_string())]),
+        MenuItem::action("2", "Check the landing gear", vec![Action::Send("/melow checks the landing gear, looking for any signs of damage".to_string())]),
+        MenuItem::action("3", "Check the engine", vec![Action::Send("/melow checks the engine, examining the air intake, fuel lines and overall condition".to_string())]),
+        MenuItem::action("4", "Check the flaps", vec![Action::Send("/melow inspects the flaps and the airleons, ensuring full movement".to_string())]),
+        MenuItem::action("5", "Check the overall condition", vec![Action::Send("/melow checks the overall condition of the aircraft, looking for any visible signs of damage".to_string())]),
+    ]
+}
+
+fn menu_flight(settings: &Settings) -> Vec<MenuItem> {
+    let callsign = settings.get_str("active_callsign");
+    let mut m = Vec::new();
+
+    // Alpha Communications
+    m.push(MenuItem::submenu(
+        "fa-solid fa-tower-observation",
+        "Alpha Communications",
+        vec![
+            MenuItem::action("fa-solid fa-plane-departure", "Asecnding from Sandy", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, ascending to 600ft from Sandy Station, Helipad 1, 10-8 for calls")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, ascending to 600ft from Sandy Station, Helipad 1, Priority C")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-arrival", "Descending to Sandy", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, descending to Sandy Station, Helipad 1")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, descending from 600ft to Sandy Station, Helipad 1")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-departure", "Asecnding from Paleto", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, ascending to 600ft from Paleto Station, Helipad 1, 10-8 for calls")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, ascending to 600ft from Paleto Station, Helipad 1, Priority C")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-arrival", "Descending to Paleto", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, descending to Paleto Station, Helipad 1")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, descending from 600ft to Paleto Station, Helipad 1")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-departure", "Asecnding from Davis", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, ascending to 1500ft from Davis, Helipad 1, 10-8 for calls")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, ascending to 1500ft from Davis, Helipad 1, Priority C")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-arrival", "Descending to Davis", vec![
+                Action::Send(format!("/rlow {callsign} to dispatch, descending to Davis, Helipad 1")),
+                Action::Delay(1500),
+                Action::Send(format!("/atc {callsign} to TOWER, descending from 1500ft to Davis, Helipad 1")),
+            ]),
+        ],
     ));
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Departure Entity",
-        "atc_departure_entity",
-        Some(settings.get_str("atc_departure_entity")),
+
+    // Flight Checks
+    m.push(MenuItem::submenu(
+        "fa-solid fa-plane-circle-check",
+        "Flight Checks",
+        vec![
+            MenuItem::submenu("fa-solid fa-helicopter", "Helicopter - Internal", flight_checks_internal()),
+            MenuItem::submenu("fa-solid fa-helicopter", "Helicopter - External", flight_checks_heli_external()),
+            MenuItem::submenu("fa-solid fa-jet-fighter", "Plane - Internal", flight_checks_internal()),
+            MenuItem::submenu("fa-solid fa-jet-fighter", "Plane - External", flight_checks_plane_external()),
+        ],
     ));
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Arrival Entity",
-        "atc_arrival_entity",
-        Some(settings.get_str("atc_arrival_entity")),
+
+    // Civilian TOWER
+    let dep_loc = settings.get_str("atc_departure_location");
+    let dep_entity = settings.get_str("atc_departure_entity");
+    let arr_loc = settings.get_str("atc_arrival_location");
+    let arr_entity = settings.get_str("atc_arrival_entity");
+    let altitude = settings.get_str("atc_altitude");
+    let heading = settings.get_str("atc_heading");
+    m.push(MenuItem::submenu(
+        "fa-solid fa-tower-observation",
+        "Civilian TOWER",
+        vec![
+            MenuItem::submenu("fa-solid fa-gear", "Flight Plan", flight_plan_menu(settings)),
+            MenuItem::action("fa-solid fa-plane-departure", "Basic take off and ascend", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_departure_location".to_string(), "atc_departure_entity".to_string(), "atc_altitude".to_string(), "atc_heading".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, taking off from {dep_loc} {dep_entity}, ascending to {altitude}ft and heading {heading}")),
+            ]),
+            MenuItem::action("fa-solid fa-plane-arrival", "Basic descend and land", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_altitude".to_string(), "atc_arrival_location".to_string(), "atc_arrival_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, descending from {altitude}ft and landing at {arr_loc} {arr_entity}")),
+            ]),
+            MenuItem::action("1", "Taxi to departure", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_departure_location".to_string(), "atc_departure_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, taxiing to {dep_loc} {dep_entity}")),
+            ]),
+            MenuItem::action("2", "Ready for takeoff", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_departure_location".to_string(), "atc_departure_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, ready for takeoff {dep_loc} {dep_entity}")),
+            ]),
+            MenuItem::action("3", "Clear for takeoff", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_departure_location".to_string(), "atc_departure_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, clear for takeoff {dep_loc} {dep_entity}?")),
+            ]),
+            MenuItem::action("4", "Ascending to altitude", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_altitude".to_string(), "atc_departure_location".to_string(), "atc_departure_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, ascending to {altitude}ft from {dep_loc} {dep_entity}")),
+            ]),
+            MenuItem::action("5", "Descending from altitude", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_altitude".to_string(), "atc_arrival_location".to_string(), "atc_arrival_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, descending from {altitude}ft to {arr_loc} {arr_entity}")),
+            ]),
+            MenuItem::action("6", "Clearance to land", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_arrival_location".to_string(), "atc_arrival_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, clearance to land {arr_loc} {arr_entity}?")),
+            ]),
+            MenuItem::action("7", "On final approach", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_arrival_location".to_string(), "atc_arrival_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, on final approach to {arr_loc} {arr_entity}")),
+            ]),
+            MenuItem::action("8", "Touchdown / landed", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_arrival_location".to_string(), "atc_arrival_entity".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, touchdown {arr_loc} {arr_entity}")),
+            ]),
+            MenuItem::action("9", "Taxiing to hangar", vec![
+                Action::Required(vec!["active_callsign".to_string(), "atc_arrival_location".to_string()]),
+                Action::Send(format!("/atc {callsign} to TOWER, taxiing to hangar from {arr_loc}")),
+            ]),
+        ],
     ));
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Arrival Location",
-        "atc_arrival_location",
-        Some(settings.get_str("atc_arrival_location")),
-    ));
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Altitude",
-        "atc_altitude",
-        Some(settings.get_str("atc_altitude")),
-    ));
-    m.push(MenuItem::setting(
-        "fa-solid fa-location-crosshairs",
-        "ATC Heading",
-        "atc_heading",
-        Some(settings.get_str("atc_heading")),
-    ));
+
     m
 }
 

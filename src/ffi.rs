@@ -1,4 +1,4 @@
-// Raw Win32 FFI declarations — avoids windows-sys type system entirely.
+// Raw Win32 FFI declarations - avoids windows-sys type system entirely.
 // All functions are declared with extern "system" (stdcall on x86, sysv on x64).
 // Types are primitive aliases matching the Windows SDK.
 
@@ -301,6 +301,14 @@ pub const HWND_BOTTOM: isize = 1;
 pub const HWND_TOPMOST: isize = -1;
 pub const HWND_NOTOPMOST: isize = -2;
 pub const HWND_MESSAGE: isize = -3;
+
+// WM_SETICON / icon types
+pub const WM_SETICON: UINT = 0x0080;
+pub const ICON_SMALL: usize = 0;
+pub const ICON_BIG: usize = 1;
+pub const IMAGE_ICON: UINT = 1;
+pub const LR_DEFAULTSIZE: UINT = 0x00000040;
+pub const LR_SHARED: UINT = 0x00008000;
 
 // Window long indices
 pub const GWL_WNDPROC: i32 = -4;
@@ -730,6 +738,7 @@ extern "system" {
     pub fn SetFocus(hwnd: HWND) -> HWND;
     pub fn GetSystemMetrics(nIndex: i32) -> i32;
     pub fn LoadIconW(hInstance: HINSTANCE, lpIconName: *const u16) -> HICON;
+    pub fn LoadImageW(hInstance: HINSTANCE, name: *const u16, r#type: UINT, cx: i32, cy: i32, fuLoad: UINT) -> isize;
     pub fn LoadCursorW(hInstance: HINSTANCE, lpCursorName: *const u16) -> HCURSOR;
     pub fn GetStockObject(r#fn: i32) -> HGDIOBJ;
     pub fn RegisterHotKey(hwnd: HWND, id: i32, fsModifiers: UINT, vk: UINT) -> BOOL;

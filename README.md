@@ -35,6 +35,14 @@ The release executable is written to `target\release\sdtool.exe`.
 
 Pushing a version tag that starts with `v` starts the Windows x64 release workflow. It builds the standalone `.exe` and a per-user Windows installer, then creates or updates a GitHub Release with both files and their SHA-256 checksums. The installer adds a Start Menu shortcut and offers an optional desktop shortcut. For example, after the workflow is on GitHub, push a tag such as `v3.0.0` to publish that version.
 
+To release from Windows PowerShell, first commit your app changes and make sure the working tree is clean, then run:
+
+```powershell
+.\release.ps1
+```
+
+This increments the patch version, builds the app, commits the version update, and pushes `main` with the matching `vX.Y.Z` tag. Use `-Bump minor` or `-Bump major` for those version increments. If a push fails after the local tag is created, rerun the script to resume pushing that pending release.
+
 ## Features
 
 - Native menu UI with the LSSD color theme and department logo

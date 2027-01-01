@@ -166,6 +166,63 @@ pub fn focus_window(hwnd: HWND) -> bool {
     }
 }
 
+fn own_window() -> HWND {
+    let own_pid = unsafe { GetCurrentProcessId() };
+    let mut hwnd = unsafe { GetTopWindow(0) };
+    let mut guard = 0;
+    while hwnd != 0 && guard < MAX_WINDOWS {
+        guard += 1;
+        let next = unsafe { GetWindow(hwnd, GW_HWNDNEXT) };
+        if unsafe { IsWindowVisible(hwnd) != 0 }
+            && window_pid(hwnd) == own_pid
+            && window_text(hwnd) == "SD Tool"
+        {
+            return hwnd;
+        }
+        hwnd = next;
+    }
+    0
+}
+
+pub fn apply_taskbar_icon() {
+    let hwnd = own_window();
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        let hicon = LoadImageW(
+            GetModuleHandleW(std::ptr::null()),
+            1 as *const u16,
+            IMAGE_ICON,
+            0,
+            0,
+            LR_DEFAULTSIZE | LR_SHARED,
+        );
+        if hicon != 0 {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, hicon);
+        }
+    }
+}
+
+pub fn bring_own_window_to_front() -> bool {
+    let hwnd = own_window();
+    if hwnd == 0 {
+        return false;
+    }
+    unsafe {
+        if IsIconic(hwnd) != 0 {
+            ShowWindowAsync(hwnd, SW_RESTORE);
+        }
+        // Raise above every other window, then drop back to the normal
+        // Z-order band so other topmost apps keep their place.
+        SetWindowPos(hwnd, HWND_TOPMOST as HWND, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetWindowPos(hwnd, HWND_NOTOPMOST as HWND, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetForegroundWindow(hwnd);
+    }
+    let _ = focus_window(hwnd);
+    true
+}
+
 pub fn ensure_game_focus() -> bool {
     let hwnd = find_window(game_window_spec());
     if hwnd == 0 {
