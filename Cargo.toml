@@ -1,6 +1,6 @@
 [package]
 name = "sdtool"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2021"
 description = "sdtool overlay - lightweight native Windows replacement for the Electron build"
 authors = ["Xylum (original developer)", "@fulcain (Rust version maintainer)"]
